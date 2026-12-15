@@ -51,7 +51,7 @@ function BloodRequestsContent() {
 
   // Derived filtered requests
   const filteredRequests = useMemo(() => {
-    return bloodRequests.filter((req) => {
+    const filtered = bloodRequests.filter((req) => {
       // Unit Visibility Scope:
       if (visibilityScope === "visible" && !isRequestVisibleToUnit(req, currentVolunteer.hallUnit)) {
         return false;
@@ -95,6 +95,21 @@ function BloodRequestsContent() {
       }
 
       return true;
+    });
+
+    const STATUS_ORDER: Record<string, number> = {
+      active: 0,
+      partially_managed: 1,
+      managed: 2,
+      completed: 3,
+      cancelled: 4,
+    };
+
+    return [...filtered].sort((a, b) => {
+      const rankA = STATUS_ORDER[a.status] ?? 5;
+      const rankB = STATUS_ORDER[b.status] ?? 5;
+      if (rankA !== rankB) return rankA - rankB;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
   }, [bloodRequests, visibilityScope, currentVolunteer.hallUnit, statusFilter, groupFilter, searchQuery]);
 

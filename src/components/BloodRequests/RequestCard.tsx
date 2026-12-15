@@ -38,27 +38,27 @@ export function RequestCard({
   const isCompleted = request.status === "completed";
   const isCancelled = request.status === "cancelled";
 
+  const uniqueVisibleUnits = Array.from(new Set(request.visibleUnits || []));
+
   return (
     <div
-      className={`group relative flex flex-col justify-between rounded-3xl p-5 md:p-6 border transition-all duration-200 shadow-sm hover:shadow-xl ${
+      className={`group relative flex flex-col justify-between rounded-3xl p-5 border transition-all duration-200 shadow-xs hover:shadow-lg ${
         isCompleted
-          ? "bg-white dark:bg-[#151E32] border-emerald-300 dark:border-emerald-900/50 text-slate-800 dark:text-slate-100"
+          ? "bg-white dark:bg-[#151E32] border-emerald-300 dark:border-emerald-900/50"
           : isCancelled
-            ? "bg-slate-50 dark:bg-[#151E32] border-slate-200 dark:border-slate-800 opacity-75 text-slate-700 dark:text-slate-300"
-            : "bg-gradient-to-br from-slate-900 via-rose-950/70 to-slate-900 text-white border-rose-500/40 shadow-rose-950/20"
+            ? "bg-slate-50 dark:bg-[#151E32] border-slate-200 dark:border-slate-800 opacity-75"
+            : "bg-white dark:bg-gradient-to-br dark:from-slate-900 dark:via-rose-950/60 dark:to-slate-900 border-rose-200/90 dark:border-rose-500/35"
       }`}
     >
-      <div className="space-y-4">
+      <div className="space-y-3.5">
         {/* Header Row: Tags and Blood Group Badge */}
         <div className="flex items-start justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
               className={`inline-flex items-center gap-1 text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider ${
                 request.isPlasma
-                  ? "bg-amber-400 text-amber-950 font-black shadow-2xs"
-                  : isCompleted || isCancelled
-                    ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
-                    : "bg-white/20 text-white backdrop-blur-xs"
+                  ? "bg-amber-400 text-amber-950 shadow-2xs"
+                  : "bg-rose-100 text-rose-700 dark:bg-white/15 dark:text-white"
               }`}
             >
               {request.isPlasma ? (
@@ -68,7 +68,7 @@ export function RequestCard({
                 </>
               ) : (
                 <>
-                  <Droplet className="size-3 text-rose-300" />
+                  <Droplet className="size-3 text-rose-600 dark:text-rose-300" />
                   <span>Whole Blood</span>
                 </>
               )}
@@ -77,10 +77,8 @@ export function RequestCard({
             <span
               className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
                 request.urgency.includes("Emergency")
-                  ? "bg-rose-500/30 text-rose-200 border border-rose-400/40 animate-pulse"
-                  : isCompleted || isCancelled
-                    ? "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
-                    : "bg-black/30 text-slate-200"
+                  ? "bg-rose-600 text-white animate-pulse"
+                  : "bg-slate-100 text-slate-700 dark:bg-black/30 dark:text-slate-200"
               }`}
             >
               <AlertCircle className="size-3" />
@@ -88,7 +86,7 @@ export function RequestCard({
             </span>
 
             {isCompleted && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500 text-white">
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white">
                 <CheckCircle2 className="size-3" />
                 <span>Completed</span>
               </span>
@@ -101,14 +99,13 @@ export function RequestCard({
             )}
           </div>
 
-          {/* Blood Group Badge: Safely Contained */}
           <span
-            className={`flex size-11 min-w-[48px] items-center justify-center rounded-2xl text-base font-black shadow-md border shrink-0 text-center ${
+            className={`flex size-11 min-w-[48px] items-center justify-center rounded-2xl text-base font-black shadow-sm border shrink-0 text-center ${
               isCompleted
                 ? "bg-emerald-600 border-emerald-500 text-white"
                 : isCancelled
                   ? "bg-slate-600 border-slate-500 text-white"
-                  : "bg-gradient-to-tr from-rose-600 to-red-600 border-rose-400 text-white shadow-rose-600/30"
+                  : "bg-gradient-to-tr from-rose-600 to-red-600 border-rose-400 text-white shadow-rose-600/20"
             }`}
           >
             {request.bloodGroup}
@@ -117,10 +114,10 @@ export function RequestCard({
 
         {/* Live Search Indicator Chip */}
         {viewers.length > 0 && !isCompleted && !isCancelled && (
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300 text-xs font-semibold animate-pulse">
-            <Search className="size-3.5 text-amber-400 shrink-0" />
+          <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-50 dark:bg-amber-400/15 border border-amber-300 dark:border-amber-400/40 text-amber-800 dark:text-amber-300 text-xs font-semibold">
+            <Search className="size-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
             <span className="truncate">
-              Being searched by {viewers.map((v) => `${v.name} (${v.hallUnit.split(" ")[0]})`).join(", ")}
+              Being searched by {viewers.map((v) => `${v.name} (${getShortHallUnit(v.hallUnit)})`).join(", ")}
             </span>
           </div>
         )}
@@ -128,45 +125,21 @@ export function RequestCard({
         {/* Hospital Name & Reason */}
         <div>
           <div className="flex items-start gap-2">
-            <Building2
-              className={`size-4.5 shrink-0 mt-0.5 ${
-                isCompleted || isCancelled
-                  ? "text-rose-600 dark:text-rose-400"
-                  : "text-rose-300"
-              }`}
-            />
-            <h3
-              className={`font-bold text-base leading-snug line-clamp-2 ${
-                isCompleted || isCancelled
-                  ? "text-slate-900 dark:text-white"
-                  : "text-white"
-              }`}
-            >
+            <Building2 className="size-4.5 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+            <h3 className="font-bold text-sm sm:text-base leading-snug line-clamp-2 text-slate-900 dark:text-white">
               {request.hospital}
             </h3>
           </div>
-          <p
-            className={`text-xs mt-1.5 font-medium ${
-              isCompleted || isCancelled
-                ? "text-slate-500 dark:text-slate-400"
-                : "text-rose-100"
-            }`}
-          >
-            Reason: <span className="font-semibold text-slate-800 dark:text-slate-200">{request.reason}</span>
+          <p className="text-xs mt-1.5 text-slate-500 dark:text-slate-400">
+            Reason: <span className="font-semibold text-slate-800 dark:text-slate-100">{request.reason}</span>
           </p>
         </div>
 
         {/* Patient & Bag Fulfillment */}
-        <div
-          className={`rounded-2xl p-3.5 text-xs space-y-2.5 ${
-            isCompleted || isCancelled
-              ? "bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800"
-              : "bg-black/30 backdrop-blur-xs border border-white/10"
-          }`}
-        >
-          <div className="flex justify-between items-center font-bold">
+        <div className="rounded-2xl p-3.5 text-xs space-y-2.5 bg-slate-50 dark:bg-black/30 border border-slate-200/80 dark:border-white/10">
+          <div className="flex justify-between items-center font-bold text-slate-800 dark:text-white">
             <span className="inline-flex items-center gap-1.5">
-              <Droplet className="size-3.5 text-rose-400" />
+              <Droplet className="size-3.5 text-rose-600 dark:text-rose-400" />
               <span>
                 {request.totalBags} Bag{request.totalBags > 1 ? "s" : ""} ({request.managedBags} Managed)
               </span>
@@ -174,8 +147,8 @@ export function RequestCard({
             <span
               className={`text-[11px] px-2 py-0.5 rounded-md font-bold ${
                 isManaged
-                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                  : "text-amber-300 bg-amber-500/20 border border-amber-500/30"
+                  ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/30"
+                  : "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 border border-amber-300 dark:border-amber-500/30"
               }`}
             >
               {isManaged ? "Fulfilled" : `${request.totalBags - request.managedBags} bag needed`}
@@ -189,16 +162,14 @@ export function RequestCard({
                 key={bag.bagNumber}
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold ${
                   bag.donorId
-                    ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                    : isCompleted || isCancelled
-                      ? "bg-slate-200 dark:bg-slate-800 text-slate-500 border border-slate-300 dark:border-slate-700"
-                      : "bg-white/10 text-slate-300 border border-white/15"
+                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/30"
+                    : "bg-white dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/15"
                 }`}
               >
                 {bag.donorId ? (
-                  <CheckCircle2 className="size-2.5 text-emerald-400" />
+                  <CheckCircle2 className="size-2.5 text-emerald-600 dark:text-emerald-400" />
                 ) : (
-                  <Clock className="size-2.5 text-amber-400" />
+                  <Clock className="size-2.5 text-amber-600 dark:text-amber-400" />
                 )}
                 <span>
                   Bag #{bag.bagNumber}
@@ -208,73 +179,46 @@ export function RequestCard({
             ))}
           </div>
 
-          <div className="flex justify-between items-center text-[11px] pt-1 text-slate-400">
-            <span className="inline-flex items-center gap-1">
-              <User className="size-3" />
-              <span className="text-slate-300 font-medium truncate max-w-[150px]">{request.patientName}</span>
+          <div className="flex justify-between items-center text-[11px] pt-1 text-slate-600 dark:text-slate-300">
+            <span className="inline-flex items-center gap-1 min-w-0">
+              <User className="size-3 text-slate-400 shrink-0" />
+              <span className="font-medium truncate max-w-[150px]">{request.patientName}</span>
             </span>
-            <span className="inline-flex items-center gap-1">
-              <Calendar className="size-3" />
-              <span className="text-slate-300 font-medium">{request.dateNeeded}</span>
+            <span className="inline-flex items-center gap-1 shrink-0">
+              <Calendar className="size-3 text-slate-400" />
+              <span className="font-medium">{request.dateNeeded}</span>
             </span>
           </div>
 
-          {/* Creator & Hall Unit Info */}
-          <div
-            className={`pt-2 border-t text-[11px] space-y-1 ${
-              isCompleted || isCancelled
-                ? "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400"
-                : "border-white/10 text-slate-300"
-            }`}
-          >
+          {/* Creator & Unit Info */}
+          <div className="pt-2 border-t border-slate-200 dark:border-white/10 text-[11px] space-y-1 text-slate-600 dark:text-slate-300">
             <div className="flex items-center justify-between gap-1.5">
               <span className="inline-flex items-center gap-1 min-w-0">
-                <User className="size-3 text-rose-400 shrink-0" />
-                <span className="text-[11px]">Created by:</span>
-                <strong
-                  className={`truncate ${
-                    isCompleted || isCancelled
-                      ? "text-slate-800 dark:text-slate-200"
-                      : "text-white"
-                  }`}
-                >
+                <User className="size-3 text-rose-600 dark:text-rose-400 shrink-0" />
+                <span>Created by:</span>
+                <strong className="truncate text-slate-900 dark:text-white">
                   {request.createdByVolunteerName}
                 </strong>
               </span>
 
-              <span
-                className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
-                  isCompleted || isCancelled
-                    ? "bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-200 dark:border-rose-900"
-                    : "bg-rose-500/25 text-rose-200 border border-rose-400/30"
-                }`}
-              >
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200 border border-rose-200 dark:border-rose-400/30">
                 {getShortHallUnit(request.createdByVolunteerHall || "DU Central")}
               </span>
             </div>
 
-            {request.managedByVolunteerName &&
-              request.managedByVolunteerName !== request.createdByVolunteerName && (
-                <div className="flex items-center justify-between gap-1 text-[10px] opacity-75">
-                  <span>Managed by: {request.managedByVolunteerName}</span>
-                  {request.managedByVolunteerHall && (
-                    <span>({getShortHallUnit(request.managedByVolunteerHall)})</span>
-                  )}
-                </div>
-              )}
-
-            {request.visibleUnits && request.visibleUnits.length > 0 && (
-              <div className="flex items-center justify-between gap-1 text-[10px] opacity-75 pt-1 border-t border-white/10 dark:border-slate-800">
-                <span className="flex items-center gap-1">
-                  <Eye className="size-2.5 text-rose-400" />
+            {uniqueVisibleUnits.length > 0 && (
+              <div className="flex items-center justify-between gap-1 text-[10px] pt-1 border-t border-slate-200/80 dark:border-white/10">
+                <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400 shrink-0">
+                  <Eye className="size-2.5 text-rose-500" />
                   <span>Visible to:</span>
                 </span>
-                <span className="font-semibold truncate max-w-[170px]" title={request.visibleUnits.join(", ")}>
-                  {request.visibleUnits.length === 16
-                    ? "All Units"
-                    : request.visibleUnits.length === 1
-                      ? `${getShortHallUnit(request.visibleUnits[0])} only`
-                      : request.visibleUnits.map(getShortHallUnit).join(", ")}
+                <span
+                  className="font-semibold text-slate-700 dark:text-slate-200 truncate max-w-[180px]"
+                  title={uniqueVisibleUnits.join(", ")}
+                >
+                  {uniqueVisibleUnits.length === 1
+                    ? `${getShortHallUnit(uniqueVisibleUnits[0])} only`
+                    : uniqueVisibleUnits.map(getShortHallUnit).join(", ")}
                 </span>
               </div>
             )}
@@ -283,14 +227,14 @@ export function RequestCard({
       </div>
 
       {/* Action Footer */}
-      <div className="mt-4 pt-3 border-t border-white/15 dark:border-slate-800 flex flex-col gap-2">
+      <div className="mt-4 pt-3 border-t border-slate-200 dark:border-white/15 flex flex-col gap-2">
         <div className="flex items-center gap-2">
           {!isCompleted && !isCancelled && !isManaged && (
             <Link
               href={`/search-blood?requestId=${request.id}&group=${encodeURIComponent(
                 request.bloodGroup,
               )}`}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-bold text-xs shadow-md shadow-rose-600/30 transition active:scale-95"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-bold text-xs shadow-sm shadow-rose-600/20 transition active:scale-95"
             >
               <Search className="size-3.5" />
               <span>Find Donors</span>
@@ -300,24 +244,23 @@ export function RequestCard({
           <button
             type="button"
             onClick={() => onOpenDetails(request)}
-            className={`py-2 px-3 rounded-xl text-xs font-bold transition ${
+            className={`py-2 px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
               isCompleted || isCancelled || isManaged
                 ? "flex-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-center"
-                : "bg-white/10 hover:bg-white/20 text-white"
+                : "bg-slate-100 hover:bg-slate-200 text-slate-800 dark:bg-white/10 dark:hover:bg-white/20 dark:text-white"
             }`}
           >
             Manage Details
           </button>
         </div>
 
-        {/* Quick Complete / Cancel for In-Progress Requests */}
         {!isCompleted && !isCancelled && (
-          <div className="flex items-center justify-between text-[11px] px-1 text-slate-400">
+          <div className="flex items-center justify-between text-[11px] px-1 text-slate-500 dark:text-slate-400">
             {isManaged ? (
               <button
                 type="button"
                 onClick={() => onMarkCompleted(request.id)}
-                className="text-emerald-400 hover:underline font-bold inline-flex items-center gap-1"
+                className="text-emerald-600 dark:text-emerald-400 hover:underline font-bold inline-flex items-center gap-1 cursor-pointer"
               >
                 <CheckCircle2 className="size-3" />
                 <span>Mark Donation Done</span>
@@ -331,7 +274,7 @@ export function RequestCard({
             <button
               type="button"
               onClick={() => onCancelRequest(request.id)}
-              className="hover:text-rose-400 text-slate-400 transition"
+              className="hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
             >
               Cancel
             </button>

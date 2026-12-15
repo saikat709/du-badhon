@@ -2,7 +2,6 @@
 
 import {
   ALL_BLOOD_GROUPS,
-  ALL_HALL_UNITS,
   BloodGroup,
   HallUnit,
   UrgencyLevel,
@@ -67,14 +66,14 @@ const BLOOD_GROUPS = ALL_BLOOD_GROUPS;
 const TARGET_UNITS_CACHE_KEY = "badhon_preferred_target_units";
 const SKIP_TODAY_KEY = "badhon_skip_target_units_step_today";
 
-function getCachedTargetUnits(ownUnit: HallUnit): HallUnit[] {
+function getCachedTargetUnits(ownUnit: HallUnit, allowedUnits: HallUnit[]): HallUnit[] {
   if (typeof window === "undefined") return [ownUnit];
   try {
     const raw = localStorage.getItem(TARGET_UNITS_CACHE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        const valid = parsed.filter((u) => ALL_HALL_UNITS.includes(u as HallUnit)) as HallUnit[];
+        const valid = parsed.filter((u) => allowedUnits.includes(u as HallUnit)) as HallUnit[];
         if (!valid.includes(ownUnit)) {
           valid.unshift(ownUnit);
         }
@@ -88,7 +87,7 @@ function getCachedTargetUnits(ownUnit: HallUnit): HallUnit[] {
 }
 
 export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalProps) {
-  const { currentVolunteer, universityUnits } = useBadhon();
+  const { currentVolunteer, universityUnits, bloodRequests } = useBadhon();
   const { showAlert } = useDialog();
   const ownUnit = currentVolunteer.hallUnit;
   const availableUnits = useMemo<HallUnit[]>(() => {
@@ -97,6 +96,11 @@ export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalPr
     }
     return [ownUnit];
   }, [universityUnits, ownUnit]);
+
+  const getUnitShortLabel = (unitName: string) => {
+    const found = universityUnits.find((u) => u.name === unitName);
+    return found?.shortName || getShortHallUnit(unitName);
+  };
 
   const todayStr = useMemo(() => new Date().toISOString().split("T")[0], []);
 
@@ -109,11 +113,11 @@ export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalPr
       return 1;
     }
   });
-  const [dontAskToday, setDontAskToday] = useState(false);
+  const [dontAskToday, setDontAskToday] = useState(true);
 
   const [patientName, setPatientName] = useState("");
-  const [hospital, setHospital] = useState(COMMON_HOSPITALS[0]);
-  const [customHospital, setCustomHospital] = useState("");
+  const [hospital, setHospital] = useState("");
+  const [showHospitalSuggestions, setShowHospitalSuggestions] = useState(false);
   const [contactPerson, setContactPerson] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [bloodGroup, setBloodGroup] = useState<BloodGroup>("A+");
@@ -126,9 +130,17 @@ export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalPr
   const [notes, setNotes] = useState("");
 
   const [selectedUnits, setSelectedUnits] = useState<HallUnit[]>(() =>
-    getCachedTargetUnits(ownUnit),
+    getCachedTargetUnits(ownUnit, availableUnits),
   );
   const [unitSearch, setUnitSearch] = useState("");
+
+  const hospitalSuggestions = useMemo(() => {
+    const fromRequests = bloodRequests.map((r) => r.hospital).filter(Boolean);
+    const allHospitals = Array.from(new Set([...fromRequests, ...COMMON_HOSPITALS]));
+    const q = hospital.trim().toLowerCase();
+    if (!q) return allHospitals.slice(0, 8);
+    return allHospitals.filter((h) => h.toLowerCase().includes(q)).slice(0, 8);
+  }, [hospital, bloodRequests]);
 
   // Clean unmount & Escape key listener
   useEffect(() => {
@@ -191,10 +203,7 @@ export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalPr
     const cleanPerson = sanitizeInputText(contactPerson, 100);
     const cleanReason = sanitizeInputText(reason, 200);
     const cleanNotes = sanitizeInputText(notes, 500);
-    const finalHospital = sanitizeInputText(
-      hospital === "Other" ? customHospital : hospital,
-      120,
-    );
+    const finalHospital = sanitizeInputText(hospital, 120);
 
     if (!cleanPatient) {
       void showAlert("Please enter patient name", "Validation Error");
@@ -236,7 +245,7 @@ export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalPr
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-black/60 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 !mt-0 flex items-center justify-center p-4 overflow-y-auto bg-black/60 backdrop-blur-xs">
       <div
         className="w-full max-w-2xl bg-white dark:bg-dark-2 rounded-2xl shadow-2xl border border-stroke dark:border-dark-3 my-8 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
@@ -253,7 +262,7 @@ export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalPr
             </div>
             <p className="text-xs text-rose-100">
               {step === 1
-                ? "Step 1 of 2: DU Hall Units Visibility & Coordination Scope"
+                ? "Step 1 of 2: Units Visibility & Sharing Scope"
                 : "Step 2 of 2: Patient Requirements & Emergency Requisition"}
             </p>
           </div>
@@ -295,11 +304,10 @@ export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalPr
             <div className="p-4 rounded-2xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 space-y-2">
               <div className="flex items-center gap-2 text-rose-900 dark:text-rose-200 font-bold text-xs">
                 <Building2 className="size-4 text-rose-600" />
-                <span>Target Hall Units Visibility</span>
+                <span>Target Units Visibility</span>
               </div>
               <p className="text-xs text-dark-5 dark:text-dark-6 leading-relaxed">
-                Choose which DU hall units can view, search donors, and manage bags for this request.
-                Broadcasting to all 16 halls ensures the highest donor response rate during emergency runs.
+                Choose which units in your university can view, search donors, and manage bags for this request.
               </p>
             </div>
 
@@ -332,7 +340,7 @@ export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalPr
               >
                 <span className="flex items-center gap-2">
                   <Building2 className="size-4" />
-                  <span>My Unit Only ({getShortHallUnit(ownUnit)})</span>
+                  <span>My Unit Only ({getUnitShortLabel(ownUnit)})</span>
                 </span>
                 {selectedUnits.length === 1 && selectedUnits[0] === ownUnit && (
                   <Check className="size-4" />
@@ -340,52 +348,89 @@ export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalPr
               </button>
             </div>
 
-            {/* Custom Unit Toggles */}
-            <div className="space-y-2 pt-2">
+            {/* Type-to-Autosuggest Unit Sharing */}
+            <div className="space-y-2.5 pt-1">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold text-dark dark:text-white">
-                  Individual Unit Selection ({selectedUnits.length} of 16 selected):
+                  Shared Units ({selectedUnits.length} of {availableUnits.length} selected):
                 </span>
                 <span className="text-[11px] text-dark-5">
-                  Owner hall ({getShortHallUnit(ownUnit)}) always included
+                  Owner unit ({getUnitShortLabel(ownUnit)}) always included
                 </span>
               </div>
 
+              {/* Selected Unit Chips */}
+              <div className="flex flex-wrap gap-1.5">
+                {selectedUnits.map((unit) => {
+                  const isOwn = unit === ownUnit;
+                  return (
+                    <span
+                      key={unit}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                        isOwn
+                          ? "bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 border border-rose-200 dark:border-rose-800"
+                          : "bg-rose-600 text-white"
+                      }`}
+                    >
+                      <span>{getUnitShortLabel(unit)}</span>
+                      {!isOwn && (
+                        <button
+                          type="button"
+                          onClick={() => toggleUnit(unit)}
+                          aria-label={`Remove ${unit}`}
+                          className="hover:opacity-75 cursor-pointer"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+
+              {/* Autosuggest Input */}
               <div className="relative">
                 <Search className="absolute left-3 top-2.5 size-3.5 text-dark-5" />
                 <input
                   type="text"
-                  placeholder="Filter hall units..."
+                  placeholder="Type unit name to add & share..."
                   value={unitSearch}
                   onChange={(e) => setUnitSearch(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-stroke dark:border-dark-3 bg-gray-1 dark:bg-dark-3 text-xs text-dark dark:text-white"
+                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-stroke dark:border-dark-3 bg-gray-1 dark:bg-dark-3 text-xs text-dark dark:text-white outline-none focus:border-rose-600"
                 />
-              </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-56 overflow-y-auto p-1 rounded-xl border border-stroke dark:border-dark-3">
-                {filteredSuggestions.map((unit) => {
-                  const isSelected = selectedUnits.includes(unit);
-                  const isOwn = unit === ownUnit;
-
-                  return (
-                    <button
-                      type="button"
-                      key={unit}
-                      onClick={() => toggleUnit(unit)}
-                      disabled={isOwn}
-                      className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] text-left transition ${
-                        isOwn
-                          ? "bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 font-bold opacity-90 cursor-default"
-                          : isSelected
-                            ? "bg-rose-600 text-white font-bold"
-                            : "hover:bg-gray-1 dark:hover:bg-dark-3 text-dark dark:text-white"
-                      }`}
-                    >
-                      <span className="truncate">{getShortHallUnit(unit)}</span>
-                      {isSelected && <Check className="size-3 shrink-0 ml-1" />}
-                    </button>
-                  );
-                })}
+                {unitSearch.trim().length > 0 && (
+                  <div className="mt-1.5 max-h-44 overflow-y-auto rounded-xl border border-stroke dark:border-dark-3 bg-white dark:bg-dark-2 shadow-lg divide-y divide-stroke dark:divide-dark-3">
+                    {filteredSuggestions.length === 0 ? (
+                      <p className="px-3 py-2.5 text-xs text-dark-5">No matching units found</p>
+                    ) : (
+                      filteredSuggestions.map((unit) => {
+                        const isSelected = selectedUnits.includes(unit);
+                        const isOwn = unit === ownUnit;
+                        return (
+                          <button
+                            type="button"
+                            key={unit}
+                            disabled={isOwn}
+                            onClick={() => {
+                              toggleUnit(unit);
+                              setUnitSearch("");
+                            }}
+                            className="w-full px-3 py-2 text-left text-xs flex items-center justify-between hover:bg-gray-1 dark:hover:bg-dark-3 disabled:opacity-60 transition cursor-pointer"
+                          >
+                            <span className="font-semibold text-dark dark:text-white">
+                              {unit}{" "}
+                              <span className="text-[10px] text-dark-5">
+                                ({getUnitShortLabel(unit)})
+                              </span>
+                            </span>
+                            {isSelected && <Check className="size-3.5 text-rose-600 shrink-0" />}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -473,32 +518,41 @@ export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalPr
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
+              <div className="relative">
                 <label className="block text-xs font-bold text-dark dark:text-white mb-1">
                   Hospital / Clinic <span className="text-rose-500">*</span>
                 </label>
-                <select
+                <input
+                  type="text"
+                  required
                   value={hospital}
-                  onChange={(e) => setHospital(e.target.value)}
+                  onFocus={() => setShowHospitalSuggestions(true)}
+                  onBlur={() => setTimeout(() => setShowHospitalSuggestions(false), 150)}
+                  onChange={(e) => {
+                    setHospital(e.target.value);
+                    setShowHospitalSuggestions(true);
+                  }}
+                  placeholder="Type hospital or clinic name..."
                   className="w-full rounded-xl border border-stroke bg-white px-3 py-2 text-xs text-dark outline-none focus:border-rose-600 dark:border-dark-3 dark:bg-dark-2 dark:text-white"
-                >
-                  {COMMON_HOSPITALS.map((h) => (
-                    <option key={h} value={h}>
-                      {h}
-                    </option>
-                  ))}
-                  <option value="Other">Other (Custom Hospital)</option>
-                </select>
+                />
 
-                {hospital === "Other" && (
-                  <input
-                    type="text"
-                    required
-                    value={customHospital}
-                    onChange={(e) => setCustomHospital(e.target.value)}
-                    placeholder="Enter hospital name & address"
-                    className="mt-2 w-full rounded-xl border border-stroke bg-transparent px-3 py-2 text-xs text-dark outline-none focus:border-rose-600 dark:border-dark-3 dark:text-white"
-                  />
+                {showHospitalSuggestions && hospitalSuggestions.length > 0 && (
+                  <div className="absolute left-0 right-0 z-20 mt-1 max-h-44 overflow-y-auto rounded-xl border border-stroke dark:border-dark-3 bg-white dark:bg-dark-2 shadow-xl divide-y divide-stroke dark:divide-dark-3">
+                    {hospitalSuggestions.map((h) => (
+                      <button
+                        type="button"
+                        key={h}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setHospital(h);
+                          setShowHospitalSuggestions(false);
+                        }}
+                        className="w-full px-3 py-2 text-left text-xs font-medium text-dark dark:text-white hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
+                      >
+                        {h}
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
 
