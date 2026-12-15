@@ -227,7 +227,7 @@ du-badhon/
 - **Node.js**: v18.18.0 or newer (v20+ recommended)
 - **npm** or **yarn** or **pnpm**
 
-### Installation
+### Installation & Localhost Setup
 
 1. **Clone the repository:**
    ```bash
@@ -240,22 +240,66 @@ du-badhon/
    npm install
    ```
 
-3. **Start the local development server:**
+3. **Configure `.env`:**
+   ```env
+   # Local SQLite (or Turso libSQL URL + token)
+   DATABASE_URL="file:./prisma/dev.db"
+   # TURSO_AUTH_TOKEN="..."
+
+   # Required in production (npm run start)
+   AUTH_SECRET="replace-with-a-random-32+-char-secret"
+
+   # Super-Admin credentials (defaults to admin / admin if omitted)
+   ADMIN_USERNAME="admin"
+   ADMIN_PASSWORD="admin"
+
+   # Optional: root domain for subdomain routing in production
+   # ROOT_DOMAIN="badhon.ml204.online"
+   ```
+
+4. **Push schema & seed the database:**
+   ```bash
+   npx prisma db push
+   npx tsx prisma/seed.ts
+   ```
+
+5. **Start the local development server:**
    ```bash
    npm run dev
    ```
-   Open [http://localhost:3000](http://localhost:3000) in your browser.
+   (Or `PORT=3001 npm run dev` if using port `3001`.)
 
-4. **Build for production:**
+6. **Build & run for production:**
    ```bash
    npm run build
    npm run start
    ```
 
-5. **Run linter:**
+7. **Run linter:**
    ```bash
    npm run lint
    ```
+
+---
+
+### 🌐 Localhost & Production URLs
+
+Modern browsers (Chrome, Edge, Firefox) resolve `*.localhost` to `127.0.0.1` automatically without editing `/etc/hosts`:
+
+| Portal | Localhost URL (`:3000` / `:3001`) | Production URL |
+|---|---|---|
+| **Root Landing** | `http://localhost:3000` | `https://badhon.ml204.online` |
+| **DU Tenant Portal** | `http://du.localhost:3000` | `https://du.badhon.ml204.online` |
+| **Other University** | `http://<slug>.localhost:3000` | `https://<slug>.badhon.ml204.online` |
+| **Super-Admin Portal** | `http://admin.localhost:3000` | `https://admin.badhon.ml204.online` |
+
+> **Note:** Direct `/admin` path returns `404 Not Found` by design—always use the `admin.` subdomain.
+
+### 🔑 Seeded Test Credentials
+- **Unit Volunteer (`FH Hall`):** `member1` / `member1`
+- **Unit President (`FH Hall`):** `president1` / `president1`
+- **Unit Secretary (`Shahidullah`):** `secretary1` / `secretary1`
+- **Super-Admin (`admin.localhost:3000`):** `admin` / `admin` (or `ADMIN_USERNAME` / `ADMIN_PASSWORD` from `.env`)
 
 ---
 

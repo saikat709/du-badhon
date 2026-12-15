@@ -14,6 +14,19 @@ import {
 } from "@/types/badhon";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
+export interface UniversityInfo {
+  id: string;
+  name: string;
+  shortName: string;
+  slug: string;
+}
+
+export interface UnitInfo {
+  id: string;
+  name: string;
+  shortName: string;
+}
+
 export interface PublicSummary {
   readyDonorsByGroup: Record<string, number>;
   urgentRequests: Array<{
@@ -35,6 +48,8 @@ interface BadhonContextType {
   switchVolunteer: (id: string) => void;
   donors: Donor[];
   bloodRequests: BloodRequest[];
+  university: UniversityInfo | null;
+  universityUnits: UnitInfo[];
   publicSummary: PublicSummary | null;
   activeCallingModalDonor: Donor | null;
   setActiveCallingModalDonor: (donor: Donor | null) => void;
@@ -121,6 +136,8 @@ export function BadhonProvider({ children }: { children: React.ReactNode }) {
   const [currentVolunteer, setCurrentVolunteer] = useState<VolunteerMember>(SAMPLE_VOLUNTEERS[0]);
   const [donors, setDonors] = useState<Donor[]>([]);
   const [bloodRequests, setBloodRequests] = useState<BloodRequest[]>([]);
+  const [university, setUniversity] = useState<UniversityInfo | null>(null);
+  const [universityUnits, setUniversityUnits] = useState<UnitInfo[]>([]);
   const [publicSummary, setPublicSummary] = useState<PublicSummary | null>(null);
   const [activeCallingModalDonor, setActiveCallingModalDonor] = useState<Donor | null>(null);
   const [requestViewers, setRequestViewers] = useState<
@@ -132,7 +149,9 @@ export function BadhonProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch("/api/badhon/state", { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
+      if (data.university) setUniversity(data.university);
       if (data.authenticated) {
+        if (Array.isArray(data.universityUnits)) setUniversityUnits(data.universityUnits);
         if (Array.isArray(data.volunteers)) setVolunteers(data.volunteers);
         if (Array.isArray(data.donors)) setDonors(data.donors);
         if (Array.isArray(data.bloodRequests)) setBloodRequests(data.bloodRequests);
@@ -566,6 +585,8 @@ export function BadhonProvider({ children }: { children: React.ReactNode }) {
         switchVolunteer,
         donors,
         bloodRequests,
+        university,
+        universityUnits,
         publicSummary,
         activeCallingModalDonor,
         setActiveCallingModalDonor,

@@ -65,6 +65,8 @@ export async function POST(req: NextRequest) {
         studentId,
         department,
         hallUnit,
+        universityId: session.universityId || null,
+        unitId: session.unitId || null,
         role,
         avatarBg: body.avatarBg || "#e11d48",
       },
@@ -99,7 +101,11 @@ export async function PATCH(req: NextRequest) {
     if (!target) {
       return NextResponse.json({ error: "Member not found." }, { status: 404 });
     }
-    if (session.role !== "ADMIN" && target.hallUnit !== session.hallUnit) {
+    if (
+      session.role !== "ADMIN" &&
+      (target.hallUnit !== session.hallUnit ||
+        (session.universityId && target.universityId && target.universityId !== session.universityId))
+    ) {
       return NextResponse.json({ error: "Cannot manage members outside your unit." }, { status: 403 });
     }
 

@@ -1,23 +1,36 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { getHostContext } from "@/lib/tenant";
 import { mapBloodRequest, mapDonor, mapVolunteer } from "@/lib/badhon-mappers";
 import { ALL_BLOOD_GROUPS, isRequestVisibleToUnit } from "@/types/badhon";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const session = await getSession();
+    const hostCtx = getHostContext(req.headers.get("host"));
 
     // Public unauthenticated summary for the landing page (no PII / phone numbers)
     if (!session) {
+      const tenantUni =
+        hostCtx.mode === "tenant"
+          ? await db.university.findUnique({
+              where: { slug: hostCtx.slug },
+              select: { id: true, name: true, shortName: true, slug: true },
+            })
+          : null;
+
+      const uniFilter = tenantUni ? { universityId: tenantUni.id } : {};
+
       const [donors, activeRequests, completedAgg] = await Promise.all([
         db.donor.findMany({
+          where: uniFilter,
           select: { bloodGroup: true, lastDonationDate: true },
         }),
         db.bloodRequest.findMany({
-          where: { status: { in: ["active", "partially_managed"] } },
+          where: { ...uniFilter, status: { in: ["active", "partially_managed"] } },
           orderBy: { createdAt: "desc" },
           take: 3,
           select: {
@@ -32,7 +45,7 @@ export async function GET() {
           },
         }),
         db.bloodRequest.aggregate({
-          where: { status: "completed" },
+          where: { ...uniFilter, status: "completed" },
           _sum: { managedBags: true },
         }),
       ]);
@@ -51,6 +64,7 @@ export async function GET() {
 
       return NextResponse.json({
         authenticated: false,
+        university: tenantUni,
         publicSummary: {
           readyDonorsByGroup,
           urgentRequests: activeRequests,
@@ -60,16 +74,45 @@ export async function GET() {
     }
 
     const isAdmin = session.role === "ADMIN";
+    let universityId = session.universityId;
 
-    const [users, donors, requests] = await Promise.all([
+    if (!universityId) {
+      const userRecord = await db.user.findUnique({
+        where: { id: session.userId },
+        select: { universityId: true },
+      });
+      universityId = userRecord?.universityId || undefined;
+    }
+
+    const uniWhere = universityId ? { universityId } : {};
+
+    const [university, universityUnits, users, donors, requests] = await Promise.all([
+      universityId
+        ? db.university.findUnique({
+            where: { id: universityId },
+            select: { id: true, name: true, shortName: true, slug: true },
+          })
+        : Promise.resolve(null),
+      universityId
+        ? db.unit.findMany({
+            where: { universityId, isActive: true },
+            select: { id: true, name: true, shortName: true },
+            orderBy: { name: "asc" },
+          })
+        : Promise.resolve([]),
       db.user.findMany({
-        where: isAdmin
-          ? { isActive: true }
-          : { isActive: true, hallUnit: session.hallUnit },
+        where: {
+          isActive: true,
+          ...uniWhere,
+          ...(isAdmin ? {} : { hallUnit: session.hallUnit }),
+        },
         orderBy: { name: "asc" },
       }),
       db.donor.findMany({
-        where: isAdmin ? undefined : { hallUnit: session.hallUnit },
+        where: {
+          ...uniWhere,
+          ...(isAdmin ? {} : { hallUnit: session.hallUnit }),
+        },
         include: {
           callLogs: { orderBy: { calledAt: "desc" }, take: 20 },
           activeLock: true,
@@ -77,6 +120,7 @@ export async function GET() {
         orderBy: { createdAt: "desc" },
       }),
       db.bloodRequest.findMany({
+        where: uniWhere,
         include: {
           createdBy: { select: { name: true, hallUnit: true } },
           managedBy: { select: { id: true, name: true, hallUnit: true } },
@@ -96,6 +140,8 @@ export async function GET() {
 
     return NextResponse.json({
       authenticated: true,
+      university,
+      universityUnits,
       volunteers: users.map(mapVolunteer),
       donors: donors.map(mapDonor),
       bloodRequests: visibleRequests,

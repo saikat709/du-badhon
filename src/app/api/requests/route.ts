@@ -31,8 +31,23 @@ export async function POST(req: NextRequest) {
     }
 
     const rawUnits = Array.isArray(body.visibleUnits) ? body.visibleUnits : [];
-    const finalUnits = rawUnits.length > 0
-      ? (rawUnits.includes(session.hallUnit) ? rawUnits : [session.hallUnit, ...rawUnits])
+
+    // Restrict visibleUnits strictly to units belonging to the user's university
+    let allowedUnitNames: Set<string> | null = null;
+    if (session.universityId) {
+      const uniUnits = await db.unit.findMany({
+        where: { universityId: session.universityId, isActive: true },
+        select: { name: true },
+      });
+      allowedUnitNames = new Set(uniUnits.map((u) => u.name));
+    }
+
+    const filteredRaw = allowedUnitNames
+      ? rawUnits.filter((u: string) => allowedUnitNames!.has(u))
+      : rawUnits;
+
+    const finalUnits = filteredRaw.length > 0
+      ? (filteredRaw.includes(session.hallUnit) ? filteredRaw : [session.hallUnit, ...filteredRaw])
       : [session.hallUnit];
 
     const created = await db.bloodRequest.create({
@@ -51,6 +66,8 @@ export async function POST(req: NextRequest) {
         notes: notes || null,
         status: "active",
         visibleUnits: JSON.stringify(finalUnits),
+        universityId: session.universityId || null,
+        unitId: session.unitId || null,
         createdById: session.userId,
         bagSlots: {
           create: Array.from({ length: totalBags }, (_, i) => ({

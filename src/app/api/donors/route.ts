@@ -45,6 +45,8 @@ export async function POST(req: NextRequest) {
         phone: phoneCheck.sanitized,
         bloodGroup,
         hallUnit,
+        universityId: session.universityId || null,
+        unitId: session.unitId || null,
         department,
         session: sessionYear,
         isAvailable: body.isAvailable !== false,

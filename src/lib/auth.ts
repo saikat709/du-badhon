@@ -2,6 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 
 export const SESSION_COOKIE_NAME = "badhon_session";
+export const ADMIN_COOKIE_NAME = "badhon_admin_session";
 const DEV_FALLBACK_SECRET = "badhon-du-dev-only-secret-key-32-chars!";
 
 function getSecretKey(): Uint8Array {
@@ -22,6 +23,14 @@ export interface SessionPayload {
   name: string;
   role: string;
   hallUnit: string;
+  universityId?: string;
+  universitySlug?: string;
+  unitId?: string;
+}
+
+export interface AdminSessionPayload {
+  username: string;
+  role: "SUPER_ADMIN";
 }
 
 export async function signSession(payload: SessionPayload, remember = false): Promise<string> {
@@ -75,4 +84,48 @@ export async function setSessionCookie(token: string, remember = false) {
 export async function clearSessionCookie() {
   const cookieStore = await cookies();
   cookieStore.delete(SESSION_COOKIE_NAME);
+}
+
+export async function signAdminSession(username: string): Promise<string> {
+  return await new SignJWT({ username, role: "SUPER_ADMIN" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime("24h")
+    .sign(getSecretKey());
+}
+
+export async function verifyAdminSessionToken(token: string): Promise<AdminSessionPayload | null> {
+  try {
+    const { payload } = await jwtVerify(token, getSecretKey());
+    if (payload.role !== "SUPER_ADMIN") return null;
+    return {
+      username: String(payload.username || "admin"),
+      role: "SUPER_ADMIN",
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function getAdminSession(): Promise<AdminSessionPayload | null> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
+  if (!token) return null;
+  return await verifyAdminSessionToken(token);
+}
+
+export async function setAdminSessionCookie(token: string) {
+  const cookieStore = await cookies();
+  cookieStore.set(ADMIN_COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 24 * 60 * 60,
+  });
+}
+
+export async function clearAdminSessionCookie() {
+  const cookieStore = await cookies();
+  cookieStore.delete(ADMIN_COOKIE_NAME);
 }

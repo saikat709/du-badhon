@@ -8,6 +8,38 @@ datasource db {
   url      = "file:./dev.db"
 }
 
+model University {
+  id            String         @id @default(cuid())
+  name          String
+  shortName     String
+  slug          String         @unique
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  units         Unit[]
+  users         User[]
+  donors        Donor[]
+  bloodRequests BloodRequest[]
+}
+
+model Unit {
+  id            String         @id @default(cuid())
+  name          String
+  shortName     String
+  universityId  String
+  university    University     @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  users         User[]
+  donors        Donor[]
+  bloodRequests BloodRequest[]
+
+  @@unique([universityId, name])
+}
+
 model User {
   id               String          @id @default(cuid())
   username         String          @unique
@@ -18,6 +50,10 @@ model User {
   studentId        String
   department       String
   hallUnit         String
+  universityId     String?
+  university       University?     @relation(fields: [universityId], references: [id])
+  unitId           String?
+  unit             Unit?           @relation(fields: [unitId], references: [id])
   role             String          @default("VOLUNTEER") // ADMIN, PRESIDENT, GENERAL_SECRETARY, UNIT_COORDINATOR, ORGANIZING_SECRETARY, OFFICE_SECRETARY, VOLUNTEER
   avatarBg         String          @default("#e11d48")
   bloodGroup       String?
@@ -38,6 +74,10 @@ model Donor {
   phone            String          @unique
   bloodGroup       String
   hallUnit         String
+  universityId     String?
+  university       University?     @relation(fields: [universityId], references: [id])
+  unitId           String?
+  unit             Unit?           @relation(fields: [unitId], references: [id])
   department       String
   session          String
   studentId        String?
@@ -79,7 +119,11 @@ model BloodRequest {
   notes               String?
   status              String       @default("active") // active, partially_managed, managed, completed, cancelled
   cancellationReason  String?
-  visibleUnits        String       @default("[]") // JSON serialized HallUnit[]
+  visibleUnits        String       @default("[]") // JSON serialized unit names
+  universityId        String?
+  university          University?  @relation(fields: [universityId], references: [id])
+  unitId              String?
+  unit                Unit?        @relation(fields: [unitId], references: [id])
   createdById         String?
   createdBy           User?        @relation("CreatedRequests", fields: [createdById], references: [id])
   managedById         String?

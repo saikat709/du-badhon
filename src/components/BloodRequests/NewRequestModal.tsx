@@ -88,9 +88,15 @@ function getCachedTargetUnits(ownUnit: HallUnit): HallUnit[] {
 }
 
 export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalProps) {
-  const { currentVolunteer } = useBadhon();
+  const { currentVolunteer, universityUnits } = useBadhon();
   const { showAlert } = useDialog();
   const ownUnit = currentVolunteer.hallUnit;
+  const availableUnits = useMemo<HallUnit[]>(() => {
+    if (universityUnits.length > 0) {
+      return universityUnits.map((u) => u.name as HallUnit);
+    }
+    return [ownUnit];
+  }, [universityUnits, ownUnit]);
 
   const todayStr = useMemo(() => new Date().toISOString().split("T")[0], []);
 
@@ -136,13 +142,13 @@ export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalPr
 
   const filteredSuggestions = useMemo(() => {
     const query = unitSearch.trim().toLowerCase();
-    if (!query) return ALL_HALL_UNITS;
-    return ALL_HALL_UNITS.filter(
+    if (!query) return availableUnits;
+    return availableUnits.filter(
       (h) =>
         h.toLowerCase().includes(query) ||
         getShortHallUnit(h).toLowerCase().includes(query),
     );
-  }, [unitSearch]);
+  }, [unitSearch, availableUnits]);
 
   const toggleUnit = (unit: HallUnit) => {
     if (unit === ownUnit) return;
@@ -152,7 +158,7 @@ export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalPr
   };
 
   const selectAllUnits = () => {
-    setSelectedUnits([...ALL_HALL_UNITS]);
+    setSelectedUnits([...availableUnits]);
   };
 
   const selectOnlyOwnUnit = () => {
@@ -303,7 +309,7 @@ export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalPr
                 type="button"
                 onClick={selectAllUnits}
                 className={`flex-1 min-w-[200px] p-3 rounded-xl border text-xs font-bold flex items-center justify-between transition ${
-                  selectedUnits.length === ALL_HALL_UNITS.length
+                  selectedUnits.length === availableUnits.length
                     ? "bg-rose-600 text-white border-rose-600 shadow-xs"
                     : "bg-white dark:bg-dark-3 border-stroke dark:border-dark-4 text-dark dark:text-white hover:bg-gray-1"
                 }`}
@@ -312,7 +318,7 @@ export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalPr
                   <Users className="size-4" />
                   <span>All Units</span>
                 </span>
-                {selectedUnits.length === ALL_HALL_UNITS.length && <Check className="size-4" />}
+                {selectedUnits.length === availableUnits.length && <Check className="size-4" />}
               </button>
 
               <button

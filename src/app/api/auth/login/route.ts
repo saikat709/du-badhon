@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { setSessionCookie, signSession } from "@/lib/auth";
+import { getHostContext } from "@/lib/tenant";
 
 export async function POST(req: NextRequest) {
   try {
@@ -16,6 +17,21 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanIdentifier = String(identifier).trim();
+    const hostCtx = getHostContext(req.headers.get("host"));
+
+    let tenantUniversity: { id: string; name: string; slug: string; isActive: boolean } | null = null;
+    if (hostCtx.mode === "tenant") {
+      tenantUniversity = await db.university.findUnique({
+        where: { slug: hostCtx.slug },
+        select: { id: true, name: true, slug: true, isActive: true },
+      });
+      if (!tenantUniversity || !tenantUniversity.isActive) {
+        return NextResponse.json(
+          { error: "University portal not found or inactive." },
+          { status: 404 },
+        );
+      }
+    }
 
     // Look up by username, phone, or email
     const user = await db.user.findFirst({
@@ -26,12 +42,22 @@ export async function POST(req: NextRequest) {
           { email: cleanIdentifier.toLowerCase() },
         ],
       },
+      include: {
+        university: { select: { id: true, slug: true, isActive: true } },
+      },
     });
 
-    if (!user) {
+    if (!user || !user.isActive) {
       return NextResponse.json(
-        { error: "No account found matching this identifier." },
+        { error: "No active account found matching this identifier." },
         { status: 401 }
+      );
+    }
+
+    if (tenantUniversity && user.universityId !== tenantUniversity.id) {
+      return NextResponse.json(
+        { error: `This account does not belong to ${tenantUniversity.name}.` },
+        { status: 403 }
       );
     }
 
@@ -50,6 +76,9 @@ export async function POST(req: NextRequest) {
         name: user.name,
         role: user.role,
         hallUnit: user.hallUnit,
+        universityId: user.universityId || undefined,
+        universitySlug: user.university?.slug || undefined,
+        unitId: user.unitId || undefined,
       },
       Boolean(remember)
     );

@@ -3,9 +3,32 @@ import "dotenv/config";
 import { db } from "../src/lib/db";
 import bcrypt from "bcryptjs";
 import { SAMPLE_DONORS, SAMPLE_BLOOD_REQUESTS, SAMPLE_VOLUNTEERS } from "../src/data/badhon-seed";
+import { ALL_HALL_UNITS, getShortHallUnit } from "../src/types/badhon";
 
 async function main() {
-  console.log("Seeding database with memorable user credentials and Badhon records...");
+  console.log("Seeding University, Units, users, donors, and requests...");
+
+  // 0. Seed Default University (DU) and its Units
+  const duUni = await db.university.upsert({
+    where: { slug: "du" },
+    update: { name: "University of Dhaka", shortName: "DU", isActive: true },
+    create: { name: "University of Dhaka", shortName: "DU", slug: "du", isActive: true },
+  });
+
+  const unitMap = new Map<string, string>();
+  for (const unitName of ALL_HALL_UNITS) {
+    const unit = await db.unit.upsert({
+      where: { universityId_name: { universityId: duUni.id, name: unitName } },
+      update: { shortName: getShortHallUnit(unitName), isActive: true },
+      create: {
+        name: unitName,
+        shortName: getShortHallUnit(unitName),
+        universityId: duUni.id,
+        isActive: true,
+      },
+    });
+    unitMap.set(unitName, unit.id);
+  }
 
   const hashPassword = async (pass: string) => {
     return await bcrypt.hash(pass, 10);
@@ -119,6 +142,8 @@ async function main() {
           name: u.name,
           department: u.department,
           hallUnit: u.hallUnit,
+          universityId: duUni.id,
+          unitId: unitMap.get(u.hallUnit) || null,
           role: u.role,
           avatarBg: u.avatarBg,
           bloodGroup: u.bloodGroup,
@@ -138,6 +163,8 @@ async function main() {
           studentId: u.studentId,
           department: u.department,
           hallUnit: u.hallUnit,
+          universityId: duUni.id,
+          unitId: unitMap.get(u.hallUnit) || null,
           role: u.role,
           avatarBg: u.avatarBg,
           bloodGroup: u.bloodGroup,
@@ -169,6 +196,8 @@ async function main() {
           studentId: vol.studentId,
           department: vol.department || "General",
           hallUnit: vol.hallUnit,
+          universityId: duUni.id,
+          unitId: unitMap.get(vol.hallUnit) || null,
           role: vol.role.toUpperCase().replace(/\s+/g, "_"),
           avatarBg: vol.avatarBg,
         },
@@ -188,6 +217,8 @@ async function main() {
           phone: d.phone,
           bloodGroup: d.bloodGroup,
           hallUnit: d.hallUnit,
+          universityId: duUni.id,
+          unitId: unitMap.get(d.hallUnit) || null,
           department: d.department,
           session: d.session,
           isAvailable: d.isAvailable,
@@ -221,6 +252,8 @@ async function main() {
           status: r.status,
           cancellationReason: r.cancellationReason,
           visibleUnits: JSON.stringify(r.visibleUnits || []),
+          universityId: duUni.id,
+          unitId: unitMap.get(r.createdByVolunteerHall || "Fazlul Huq Muslim Hall") || null,
           createdById: createdUsers["member1"]?.id || null,
           managedById: createdUsers["member1"]?.id || null,
           bagSlots: {
