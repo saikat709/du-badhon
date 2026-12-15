@@ -47,7 +47,7 @@ export function RequestCard({
           ? "bg-white dark:bg-[#151E32] border-emerald-300 dark:border-emerald-900/50"
           : isCancelled
             ? "bg-slate-50 dark:bg-[#151E32] border-slate-200 dark:border-slate-800 opacity-75"
-            : "bg-white dark:bg-gradient-to-br dark:from-slate-900 dark:via-rose-950/60 dark:to-slate-900 border-rose-200/90 dark:border-rose-500/35"
+            : "bg-white dark:bg-[#151E32] border-rose-200/90 dark:border-rose-500/35"
       }`}
     >
       <div className="space-y-3.5">

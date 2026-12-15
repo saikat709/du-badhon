@@ -36,6 +36,12 @@ function BloodRequestsContent() {
   const [isNewModalOpen, setIsNewModalOpen] = useState(
     () => searchParams.get("new") === "true",
   );
+
+  useEffect(() => {
+    if (searchParams.get("new") === "true") {
+      setIsNewModalOpen(true);
+    }
+  }, [searchParams]);
   const [selectedRequest, setSelectedRequest] = useState<BloodRequest | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [groupFilter, setGroupFilter] = useState<string>("all");
