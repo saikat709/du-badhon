@@ -128,6 +128,18 @@ export async function PATCH(req: NextRequest) {
     if (!id) return NextResponse.json({ error: "User id is required" }, { status: 400 });
 
     const data: Record<string, unknown> = {};
+    if (body.name) data.name = sanitizeInputText(body.name, 100);
+    if (body.username) {
+      data.username = sanitizeInputText(body.username, 50).toLowerCase().replace(/[^a-z0-9_.-]/g, "");
+    }
+    if (body.phone) {
+      const phoneCheck = validateAndSanitizePhone(body.phone);
+      if (!phoneCheck.valid) {
+        return NextResponse.json({ error: phoneCheck.error || "Invalid phone" }, { status: 400 });
+      }
+      data.phone = phoneCheck.sanitized;
+    }
+    if (body.department !== undefined) data.department = sanitizeInputText(body.department, 100);
     if (body.role) data.role = sanitizeInputText(body.role, 50);
     if (typeof body.isActive === "boolean") data.isActive = body.isActive;
     if (body.password && String(body.password).length >= 4) {
@@ -162,5 +174,21 @@ export async function PATCH(req: NextRequest) {
   } catch (error) {
     console.error("PATCH /api/admin/users error:", error);
     return NextResponse.json({ error: "Failed to update user" }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  const denied = await requireAdmin(req);
+  if (denied) return denied;
+
+  try {
+    const id = sanitizeInputText(req.nextUrl.searchParams.get("id") || "", 80);
+    if (!id) return NextResponse.json({ error: "User id is required" }, { status: 400 });
+
+    await db.user.delete({ where: { id } });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("DELETE /api/admin/users error:", error);
+    return NextResponse.json({ error: "Failed to delete user" }, { status: 500 });
   }
 }

@@ -2,7 +2,7 @@
 
 import { AdminShell } from "@/components/Admin/AdminShell";
 import { useDialog } from "@/components/ui/dialog-provider";
-import { CheckCircle2, ChevronDown, Plus, Search, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
@@ -24,6 +24,7 @@ interface UserRow {
   username: string;
   name: string;
   phone: string;
+  department: string;
   hallUnit: string;
   universityId: string | null;
   unitId: string | null;
@@ -45,7 +46,7 @@ const ROLES = [
 function AdminUsersContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { showAlert } = useDialog();
+  const { showAlert, showConfirm } = useDialog();
 
   const [universities, setUniversities] = useState<UniversityOption[]>([]);
   const [units, setUnits] = useState<UnitOption[]>([]);
@@ -55,6 +56,7 @@ function AdminUsersContent() {
   const [unitFilter, setUnitFilter] = useState(searchParams.get("unitId") || "all");
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     universityId: "",
@@ -63,7 +65,6 @@ function AdminUsersContent() {
     username: "",
     phone: "",
     password: "",
-    studentId: "",
     department: "",
     role: "PRESIDENT",
   });
@@ -132,28 +133,55 @@ function AdminUsersContent() {
     });
   }, [users, uniFilter, unitFilter, search]);
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = await fetch("/api/admin/users", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      void showAlert(data.error || "Failed to add user", "Error");
-      return;
-    }
-    setForm((p) => ({
-      ...p,
+  const openCreate = () => {
+    setEditingId(null);
+    const defaultUni = uniFilter !== "all" ? uniFilter : universities[0]?.id || "";
+    const defaultUnit =
+      unitFilter !== "all"
+        ? unitFilter
+        : units.find((u) => u.universityId === defaultUni)?.id || "";
+    setForm({
+      universityId: defaultUni,
+      unitId: defaultUnit,
       name: "",
       username: "",
       phone: "",
       password: "",
-      studentId: "",
       department: "",
-    }));
+      role: "PRESIDENT",
+    });
+    setShowModal(true);
+  };
+
+  const openEdit = (usr: UserRow) => {
+    setEditingId(usr.id);
+    setForm({
+      universityId: usr.universityId || universities[0]?.id || "",
+      unitId: usr.unitId || "",
+      name: usr.name,
+      username: usr.username,
+      phone: usr.phone,
+      password: "",
+      department: usr.department || "",
+      role: usr.role,
+    });
+    setShowModal(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/admin/users", {
+      method: editingId ? "PATCH" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(editingId ? { id: editingId, ...form } : form),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      void showAlert(data.error || "Failed to save user", "Error");
+      return;
+    }
     setShowModal(false);
+    setEditingId(null);
     await load();
   };
 
@@ -166,6 +194,20 @@ function AdminUsersContent() {
     await load();
   };
 
+  const handleDelete = async (usr: UserRow) => {
+    const ok = await showConfirm(`Delete user "${usr.name}" (@${usr.username})?`, "Delete User");
+    if (!ok) return;
+    const res = await fetch(`/api/admin/users?id=${encodeURIComponent(usr.id)}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      const data = await res.json();
+      void showAlert(data.error || "Failed to delete user", "Error");
+      return;
+    }
+    await load();
+  };
+
   return (
     <AdminShell
       title="People & Presidents"
@@ -173,7 +215,7 @@ function AdminUsersContent() {
       action={
         <button
           type="button"
-          onClick={() => setShowModal(true)}
+          onClick={openCreate}
           className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm cursor-pointer"
         >
           <Plus className="size-4" />
@@ -249,18 +291,36 @@ function AdminUsersContent() {
                   <span className="font-mono">{usr.phone}</span>
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => handleToggle(usr)}
-                className={`inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full self-start sm:self-auto cursor-pointer ${
-                  usr.isActive
-                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                    : "bg-gray-2 text-dark-5"
-                }`}
-              >
-                <CheckCircle2 className="size-3" />
-                <span>{usr.isActive ? "Active" : "Disabled"}</span>
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleToggle(usr)}
+                  className={`inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full cursor-pointer ${
+                    usr.isActive
+                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                      : "bg-gray-2 text-dark-5"
+                  }`}
+                >
+                  <CheckCircle2 className="size-3" />
+                  <span>{usr.isActive ? "Active" : "Disabled"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openEdit(usr)}
+                  title="Edit user"
+                  className="p-1.5 rounded-lg text-dark-5 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/30 cursor-pointer"
+                >
+                  <Pencil className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(usr)}
+                  title="Delete user"
+                  className="p-1.5 rounded-lg text-dark-5 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -272,12 +332,14 @@ function AdminUsersContent() {
           onClick={() => setShowModal(false)}
         >
           <form
-            onSubmit={handleCreate}
+            onSubmit={handleSubmit}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-lg rounded-2xl bg-white dark:bg-dark-2 border border-stroke dark:border-dark-3 p-6 shadow-2xl space-y-3.5"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-black">Add Unit President / Member</h2>
+              <h2 className="text-sm font-black">
+                {editingId ? "Edit User" : "Add Unit President / Member"}
+              </h2>
               <button type="button" onClick={() => setShowModal(false)}>
                 <X className="size-4 text-dark-5" />
               </button>
@@ -352,10 +414,13 @@ function AdminUsersContent() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold mb-1">Password</label>
+                <label className="block text-[11px] font-bold mb-1">
+                  {editingId ? "New Password (optional)" : "Password"}
+                </label>
                 <input
                   type="password"
-                  required
+                  required={!editingId}
+                  placeholder={editingId ? "Leave blank to keep" : ""}
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                   className="w-full rounded-xl border border-stroke dark:border-dark-3 bg-gray-1 dark:bg-dark-3 px-3 py-2 text-xs"
@@ -388,7 +453,7 @@ function AdminUsersContent() {
               type="submit"
               className="w-full rounded-xl bg-rose-600 hover:bg-rose-700 py-2.5 text-xs font-bold text-white cursor-pointer"
             >
-              Create Account
+              {editingId ? "Save Changes" : "Create Account"}
             </button>
           </form>
         </div>

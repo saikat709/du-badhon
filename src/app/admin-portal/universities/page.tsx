@@ -2,7 +2,7 @@
 
 import { AdminShell } from "@/components/Admin/AdminShell";
 import { useDialog } from "@/components/ui/dialog-provider";
-import { Globe, Plus, Search, X } from "lucide-react";
+import { Globe, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -18,10 +18,11 @@ interface UniversityRow {
 
 export default function AdminUniversitiesPage() {
   const router = useRouter();
-  const { showAlert } = useDialog();
+  const { showAlert, showConfirm } = useDialog();
   const [universities, setUniversities] = useState<UniversityRow[]>([]);
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", shortName: "", slug: "" });
 
   const load = useCallback(async () => {
@@ -49,20 +50,33 @@ export default function AdminUniversitiesPage() {
     );
   }, [universities, search]);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const openCreate = () => {
+    setEditingId(null);
+    setForm({ name: "", shortName: "", slug: "" });
+    setShowModal(true);
+  };
+
+  const openEdit = (uni: UniversityRow) => {
+    setEditingId(uni.id);
+    setForm({ name: uni.name, shortName: uni.shortName, slug: uni.slug });
+    setShowModal(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = await fetch("/api/admin/universities", {
-      method: "POST",
+      method: editingId ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
+      body: JSON.stringify(editingId ? { id: editingId, ...form } : form),
     });
     const data = await res.json();
     if (!res.ok) {
-      void showAlert(data.error || "Failed to create university", "Error");
+      void showAlert(data.error || "Failed to save university", "Error");
       return;
     }
-    setForm({ name: "", shortName: "", slug: "" });
     setShowModal(false);
+    setEditingId(null);
+    setForm({ name: "", shortName: "", slug: "" });
     await load();
   };
 
@@ -75,6 +89,23 @@ export default function AdminUniversitiesPage() {
     await load();
   };
 
+  const handleDelete = async (uni: UniversityRow) => {
+    const ok = await showConfirm(
+      `Delete "${uni.name}"? This will remove all its units.`,
+      "Delete University",
+    );
+    if (!ok) return;
+    const res = await fetch(`/api/admin/universities?id=${encodeURIComponent(uni.id)}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      const data = await res.json();
+      void showAlert(data.error || "Failed to delete university", "Error");
+      return;
+    }
+    await load();
+  };
+
   return (
     <AdminShell
       title="Universities"
@@ -82,7 +113,7 @@ export default function AdminUniversitiesPage() {
       action={
         <button
           type="button"
-          onClick={() => setShowModal(true)}
+          onClick={openCreate}
           className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm cursor-pointer"
         >
           <Plus className="size-4" />
@@ -109,27 +140,45 @@ export default function AdminUniversitiesPage() {
               className="bg-white dark:bg-dark-2 rounded-2xl border border-stroke dark:border-dark-3 p-5 shadow-xs flex flex-col justify-between space-y-4"
             >
               <div className="flex items-start justify-between gap-2">
-                <div>
+                <div className="min-w-0">
                   <span className="inline-block text-[10px] font-black px-2 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
                     {uni.shortName}
                   </span>
                   <h3 className="font-bold text-sm mt-1.5">{uni.name}</h3>
                   <p className="text-[11px] text-dark-5 dark:text-dark-6 font-mono flex items-center gap-1 mt-1">
-                    <Globe className="size-3" />
-                    <span>{uni.slug}.badhon.ml204.online</span>
+                    <Globe className="size-3 shrink-0" />
+                    <span className="truncate">{uni.slug}.badhon.ml204.online</span>
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleToggle(uni)}
-                  className={`text-[10px] font-bold px-2.5 py-1 rounded-full cursor-pointer ${
-                    uni.isActive
-                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                      : "bg-gray-2 text-dark-5"
-                  }`}
-                >
-                  {uni.isActive ? "Active" : "Disabled"}
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleToggle(uni)}
+                    className={`text-[10px] font-bold px-2.5 py-1 rounded-full cursor-pointer ${
+                      uni.isActive
+                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                        : "bg-gray-2 text-dark-5"
+                    }`}
+                  >
+                    {uni.isActive ? "Active" : "Disabled"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEdit(uni)}
+                    title="Edit university"
+                    className="p-1.5 rounded-lg text-dark-5 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/30 cursor-pointer"
+                  >
+                    <Pencil className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(uni)}
+                    title="Delete university"
+                    className="p-1.5 rounded-lg text-dark-5 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </div>
               </div>
 
               <div className="pt-3 border-t border-stroke dark:border-dark-3 flex items-center justify-between text-xs">
@@ -163,12 +212,14 @@ export default function AdminUniversitiesPage() {
           onClick={() => setShowModal(false)}
         >
           <form
-            onSubmit={handleCreate}
+            onSubmit={handleSubmit}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-md rounded-2xl bg-white dark:bg-dark-2 border border-stroke dark:border-dark-3 p-6 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-black">Add University</h2>
+              <h2 className="text-sm font-black">
+                {editingId ? "Edit University" : "Add University"}
+              </h2>
               <button type="button" onClick={() => setShowModal(false)}>
                 <X className="size-4 text-dark-5" />
               </button>
@@ -220,7 +271,7 @@ export default function AdminUniversitiesPage() {
               type="submit"
               className="w-full rounded-xl bg-rose-600 hover:bg-rose-700 py-2.5 text-xs font-bold text-white cursor-pointer"
             >
-              Create University
+              {editingId ? "Save Changes" : "Create University"}
             </button>
           </form>
         </div>

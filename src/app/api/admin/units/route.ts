@@ -80,6 +80,7 @@ export async function PATCH(req: NextRequest) {
     const data: Record<string, unknown> = {};
     if (body.name) data.name = sanitizeInputText(body.name, 120);
     if (body.shortName) data.shortName = sanitizeInputText(body.shortName, 40);
+    if (body.universityId) data.universityId = sanitizeInputText(body.universityId, 80);
     if (typeof body.isActive === "boolean") data.isActive = body.isActive;
 
     const unit = await db.unit.update({ where: { id }, data });
@@ -87,5 +88,21 @@ export async function PATCH(req: NextRequest) {
   } catch (error) {
     console.error("PATCH /api/admin/units error:", error);
     return NextResponse.json({ error: "Failed to update unit" }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  const denied = await requireAdmin(req);
+  if (denied) return denied;
+
+  try {
+    const id = sanitizeInputText(req.nextUrl.searchParams.get("id") || "", 80);
+    if (!id) return NextResponse.json({ error: "Unit id is required" }, { status: 400 });
+
+    await db.unit.delete({ where: { id } });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("DELETE /api/admin/units error:", error);
+    return NextResponse.json({ error: "Failed to delete unit" }, { status: 500 });
   }
 }

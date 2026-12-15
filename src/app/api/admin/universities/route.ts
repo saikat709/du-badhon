@@ -81,6 +81,10 @@ export async function PATCH(req: NextRequest) {
     const data: Record<string, unknown> = {};
     if (body.name) data.name = sanitizeInputText(body.name, 120);
     if (body.shortName) data.shortName = sanitizeInputText(body.shortName, 24);
+    if (body.slug) {
+      const slug = String(body.slug).trim().toLowerCase().replace(/[^a-z0-9-]/g, "");
+      if (slug && slug !== "admin" && slug !== "www") data.slug = slug;
+    }
     if (typeof body.isActive === "boolean") data.isActive = body.isActive;
 
     const university = await db.university.update({ where: { id }, data });
@@ -88,5 +92,21 @@ export async function PATCH(req: NextRequest) {
   } catch (error) {
     console.error("PATCH /api/admin/universities error:", error);
     return NextResponse.json({ error: "Failed to update university" }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  const denied = await requireAdmin(req);
+  if (denied) return denied;
+
+  try {
+    const id = sanitizeInputText(req.nextUrl.searchParams.get("id") || "", 80);
+    if (!id) return NextResponse.json({ error: "University id is required" }, { status: 400 });
+
+    await db.university.delete({ where: { id } });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("DELETE /api/admin/universities error:", error);
+    return NextResponse.json({ error: "Failed to delete university (ensure dependent records are cleared)" }, { status: 500 });
   }
 }

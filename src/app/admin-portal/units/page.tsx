@@ -2,7 +2,7 @@
 
 import { AdminShell } from "@/components/Admin/AdminShell";
 import { useDialog } from "@/components/ui/dialog-provider";
-import { ChevronDown, Plus, Search, X } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
@@ -26,13 +26,14 @@ interface UnitRow {
 function AdminUnitsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { showAlert } = useDialog();
+  const { showAlert, showConfirm } = useDialog();
 
   const [universities, setUniversities] = useState<UniversityOption[]>([]);
   const [units, setUnits] = useState<UnitRow[]>([]);
   const [uniFilter, setUniFilter] = useState(searchParams.get("universityId") || "all");
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState({ universityId: "", name: "", shortName: "" });
 
   const load = useCallback(async () => {
@@ -71,20 +72,55 @@ function AdminUnitsContent() {
     });
   }, [units, uniFilter, search]);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const openCreate = () => {
+    setEditingId(null);
+    setForm({
+      universityId: uniFilter !== "all" ? uniFilter : universities[0]?.id || "",
+      name: "",
+      shortName: "",
+    });
+    setShowModal(true);
+  };
+
+  const openEdit = (unit: UnitRow) => {
+    setEditingId(unit.id);
+    setForm({
+      universityId: unit.universityId,
+      name: unit.name,
+      shortName: unit.shortName,
+    });
+    setShowModal(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = await fetch("/api/admin/units", {
-      method: "POST",
+      method: editingId ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
+      body: JSON.stringify(editingId ? { id: editingId, ...form } : form),
     });
     const data = await res.json();
     if (!res.ok) {
-      void showAlert(data.error || "Failed to create unit", "Error");
+      void showAlert(data.error || "Failed to save unit", "Error");
       return;
     }
-    setForm((p) => ({ ...p, name: "", shortName: "" }));
     setShowModal(false);
+    setEditingId(null);
+    setForm((p) => ({ ...p, name: "", shortName: "" }));
+    await load();
+  };
+
+  const handleDelete = async (unit: UnitRow) => {
+    const ok = await showConfirm(`Delete unit "${unit.name}"?`, "Delete Unit");
+    if (!ok) return;
+    const res = await fetch(`/api/admin/units?id=${encodeURIComponent(unit.id)}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      const data = await res.json();
+      void showAlert(data.error || "Failed to delete unit", "Error");
+      return;
+    }
     await load();
   };
 
@@ -95,7 +131,7 @@ function AdminUnitsContent() {
       action={
         <button
           type="button"
-          onClick={() => setShowModal(true)}
+          onClick={openCreate}
           className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm cursor-pointer"
         >
           <Plus className="size-4" />
@@ -150,12 +186,30 @@ function AdminUnitsContent() {
                   <strong>{unit._count?.bloodRequests ?? 0}</strong> requests
                 </p>
               </div>
-              <Link
-                href={`/users?universityId=${unit.universityId}&unitId=${unit.id}`}
-                className="font-bold text-rose-600 hover:underline shrink-0"
-              >
-                Manage People →
-              </Link>
+              <div className="flex items-center gap-3 shrink-0">
+                <Link
+                  href={`/users?universityId=${unit.universityId}&unitId=${unit.id}`}
+                  className="font-bold text-rose-600 hover:underline"
+                >
+                  People →
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => openEdit(unit)}
+                  title="Edit unit"
+                  className="p-1.5 rounded-lg text-dark-5 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/30 cursor-pointer"
+                >
+                  <Pencil className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(unit)}
+                  title="Delete unit"
+                  className="p-1.5 rounded-lg text-dark-5 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -167,12 +221,12 @@ function AdminUnitsContent() {
           onClick={() => setShowModal(false)}
         >
           <form
-            onSubmit={handleCreate}
+            onSubmit={handleSubmit}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-md rounded-2xl bg-white dark:bg-dark-2 border border-stroke dark:border-dark-3 p-6 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-black">Add Unit</h2>
+              <h2 className="text-sm font-black">{editingId ? "Edit Unit" : "Add Unit"}</h2>
               <button type="button" onClick={() => setShowModal(false)}>
                 <X className="size-4 text-dark-5" />
               </button>
@@ -217,7 +271,7 @@ function AdminUnitsContent() {
               type="submit"
               className="w-full rounded-xl bg-rose-600 hover:bg-rose-700 py-2.5 text-xs font-bold text-white cursor-pointer"
             >
-              Create Unit
+              {editingId ? "Save Changes" : "Create Unit"}
             </button>
           </form>
         </div>
