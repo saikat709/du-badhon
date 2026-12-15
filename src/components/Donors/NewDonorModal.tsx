@@ -1,6 +1,7 @@
 "use client";
 
 import { ALL_BLOOD_GROUPS, ALL_HALL_UNITS, BloodGroup, HallUnit } from "@/types/badhon";
+import { useDialog } from "@/components/ui/dialog-provider";
 import { sanitizeInputText, validateAndSanitizePhone } from "@/utils/security";
 import {
   Calendar,
@@ -33,6 +34,7 @@ const BLOOD_GROUPS = ALL_BLOOD_GROUPS;
 const HALL_UNITS = ALL_HALL_UNITS;
 
 export function NewDonorModal({ isOpen, onClose, onSubmit }: NewDonorModalProps) {
+  const { showAlert } = useDialog();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [bloodGroup, setBloodGroup] = useState<BloodGroup>("A+");
@@ -60,12 +62,19 @@ export function NewDonorModal({ isOpen, onClose, onSubmit }: NewDonorModalProps)
     const cleanSession = sanitizeInputText(session, 30);
     const cleanNotes = sanitizeInputText(notes, 500);
 
-    if (!cleanName) return alert("Please enter a valid donor name");
-    if (!cleanDept) return alert("Please enter department");
+    if (!cleanName) {
+      void showAlert("Please enter a valid donor name", "Validation Error");
+      return;
+    }
+    if (!cleanDept) {
+      void showAlert("Please enter department", "Validation Error");
+      return;
+    }
 
     const phoneValidation = validateAndSanitizePhone(phone);
     if (!phoneValidation.valid) {
-      return alert(phoneValidation.error || "Please enter a valid mobile number.");
+      void showAlert(phoneValidation.error || "Please enter a valid mobile number.", "Invalid Phone");
+      return;
     }
 
     onSubmit({

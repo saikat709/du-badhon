@@ -138,9 +138,9 @@ export function isRequestVisibleToUnit(request: BloodRequest, unit?: string): bo
   if (request.assignedBags?.some((b) => b.donorHall === unit)) {
     return true;
   }
-  // If visibleUnits is not specified, default to visible for backwards compatibility
+  // If visibleUnits is not specified or empty, restrict to creator/manager/assigned unit only
   if (!request.visibleUnits || request.visibleUnits.length === 0) {
-    return true;
+    return false;
   }
   // If explicitly listed in visibleUnits
   return request.visibleUnits.includes(unit as HallUnit);

@@ -1,8 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { jwtVerify } from "jose";
-
-const DEFAULT_SECRET = "badhon-du-super-secret-key-32-chars-long!";
-const SECRET_KEY = new TextEncoder().encode(process.env.AUTH_SECRET || DEFAULT_SECRET);
+import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth";
 
 const PROTECTED_PREFIXES = [
   "/dashboard",
@@ -15,7 +12,7 @@ const PROTECTED_PREFIXES = [
   "/blood-requests",
 ];
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   const isProtected = PROTECTED_PREFIXES.some((prefix) =>
@@ -26,7 +23,7 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  const token = req.cookies.get("badhon_session")?.value;
+  const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
 
   const safeCallbackUrl =
     pathname.startsWith("/") &&
@@ -41,16 +38,16 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(signInUrl);
   }
 
-  try {
-    await jwtVerify(token, SECRET_KEY);
+  const session = await verifySessionToken(token);
+  if (session) {
     return NextResponse.next();
-  } catch {
-    const signInUrl = new URL("/auth/sign-in", req.url);
-    signInUrl.searchParams.set("callbackUrl", safeCallbackUrl);
-    const response = NextResponse.redirect(signInUrl);
-    response.cookies.delete("badhon_session");
-    return response;
   }
+
+  const signInUrl = new URL("/auth/sign-in", req.url);
+  signInUrl.searchParams.set("callbackUrl", safeCallbackUrl);
+  const response = NextResponse.redirect(signInUrl);
+  response.cookies.delete(SESSION_COOKIE_NAME);
+  return response;
 }
 
 export const config = {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useBadhon } from "@/context/badhon-context";
+import { useDialog } from "@/components/ui/dialog-provider";
 import { ALL_HALL_UNITS, VolunteerMember } from "@/types/badhon";
 import { getSafeTelUri } from "@/utils/security";
 import {
@@ -11,6 +12,8 @@ import {
   Edit2,
   GraduationCap,
   HeartHandshake,
+  LayoutGrid,
+  List,
   Mail,
   Phone,
   PhoneCall,
@@ -41,9 +44,11 @@ const AVAILABLE_ROLES = [
 export default function MyClubPage() {
   const { currentVolunteer, volunteers, updateVolunteerRole, addVolunteerMember, donors } =
     useBadhon();
+  const { showAlert } = useDialog();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedRoleFilter, setSelectedRoleFilter] = useState("all");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [editingVolunteerId, setEditingVolunteerId] = useState<string | null>(null);
   const [newRoleValue, setNewRoleValue] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
@@ -116,7 +121,7 @@ export default function MyClubPage() {
   const handleAddMember = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newMemberData.name || !newMemberData.phone) {
-      alert("Please enter at least member name and phone number.");
+      void showAlert("Please enter at least member name and phone number.", "Missing Fields");
       return;
     }
 
@@ -145,10 +150,10 @@ export default function MyClubPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="rounded-3xl bg-gradient-to-r from-rose-900 via-rose-800 to-slate-900 p-6 md:p-8 text-white shadow-xl relative overflow-hidden">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2">
+      {/* Header Banner with Compact Right-Side Stats */}
+      <div className="rounded-3xl bg-gradient-to-r from-rose-900 via-rose-800 to-slate-900 p-5 md:p-6 text-white shadow-xl relative overflow-hidden">
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="space-y-2.5 flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-white/20 backdrop-blur-xs flex items-center gap-1.5">
                 <ShieldCheck className="size-3.5" />
@@ -159,23 +164,72 @@ export default function MyClubPage() {
               </span>
             </div>
 
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
               {currentVolunteer.hallUnit}
             </h1>
             <p className="text-xs sm:text-sm text-rose-100 max-w-xl">
-              Official unit management console for DU Badhon. Coordinate volunteers, update leadership designations, and monitor hall blood drives.
+              Official unit management console for DU Badhon. Coordinate volunteers, update leadership designations, and monitor unit blood drives.
             </p>
+
+            {isExecutiveOrAdmin && (
+              <div className="pt-1">
+                <button
+                  onClick={() => setShowAddModal(true)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-rose-900 hover:bg-rose-50 font-black text-xs shadow-lg transition active:scale-95 cursor-pointer"
+                >
+                  <Plus className="size-4" />
+                  <span>Register Unit Member</span>
+                </button>
+              </div>
+            )}
           </div>
 
-          {isExecutiveOrAdmin && (
-            <button
-              onClick={() => setShowAddModal(true)}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white text-rose-900 hover:bg-rose-50 font-black text-xs shadow-lg transition active:scale-95 shrink-0 self-start md:self-auto cursor-pointer"
-            >
-              <Plus className="size-4" />
-              <span>Register Unit Member</span>
-            </button>
-          )}
+          {/* Compact 2x2 Stats Grid on Right */}
+          <div className="grid grid-cols-2 gap-2.5 shrink-0 lg:w-[340px]">
+            <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-xs px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-200">
+                  Unit Volunteers
+                </span>
+                <Users className="size-3.5 text-rose-200 shrink-0" />
+              </div>
+              <p className="text-xl font-black text-white mt-0.5">{unitVolunteers.length}</p>
+            </div>
+
+            <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-xs px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-200">
+                  Executive
+                </span>
+                <Award className="size-3.5 text-amber-300 shrink-0" />
+              </div>
+              <p className="text-xl font-black text-amber-300 mt-0.5">
+                {unitVolunteers.filter((v) => !v.role.toLowerCase().includes("member") || v.role.toLowerCase().includes("executive")).length}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-xs px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-200">
+                  Unit Donors
+                </span>
+                <HeartHandshake className="size-3.5 text-sky-300 shrink-0" />
+              </div>
+              <p className="text-xl font-black text-sky-300 mt-0.5">{unitDonors.length}</p>
+            </div>
+
+            <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-xs px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-200">
+                  Donations
+                </span>
+                <CheckCircle2 className="size-3.5 text-emerald-300 shrink-0" />
+              </div>
+              <p className="text-xl font-black text-emerald-300 mt-0.5">
+                {totalDonationsCoordinated}
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -195,79 +249,8 @@ export default function MyClubPage() {
         </div>
       )}
 
-      {/* Unit Statistics Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-white dark:bg-dark-2 border border-stroke dark:border-dark-3 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-dark-5 dark:text-dark-6 uppercase tracking-wider">
-              Unit Volunteers
-            </span>
-            <span className="size-8 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center font-bold">
-              <Users className="size-4" />
-            </span>
-          </div>
-          <p className="text-2xl sm:text-3xl font-black text-dark dark:text-white mt-2">
-            {unitVolunteers.length}
-          </p>
-          <p className="text-[11px] text-dark-5 dark:text-dark-6 mt-1">
-            Registered volunteers in hall
-          </p>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-white dark:bg-dark-2 border border-stroke dark:border-dark-3 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-dark-5 dark:text-dark-6 uppercase tracking-wider">
-              Executive Committee
-            </span>
-            <span className="size-8 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center font-bold">
-              <Award className="size-4" />
-            </span>
-          </div>
-          <p className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400 mt-2">
-            {unitVolunteers.filter((v) => !v.role.toLowerCase().includes("member") || v.role.toLowerCase().includes("executive")).length}
-          </p>
-          <p className="text-[11px] text-dark-5 dark:text-dark-6 mt-1">
-            Committee leaders
-          </p>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-white dark:bg-dark-2 border border-stroke dark:border-dark-3 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-dark-5 dark:text-dark-6 uppercase tracking-wider">
-              Hall Donors
-            </span>
-            <span className="size-8 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center font-bold">
-              <HeartHandshake className="size-4" />
-            </span>
-          </div>
-          <p className="text-2xl sm:text-3xl font-black text-blue-600 dark:text-blue-400 mt-2">
-            {unitDonors.length}
-          </p>
-          <p className="text-[11px] text-dark-5 dark:text-dark-6 mt-1">
-            Total donors from this hall
-          </p>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-white dark:bg-dark-2 border border-stroke dark:border-dark-3 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-dark-5 dark:text-dark-6 uppercase tracking-wider">
-              Total Donations
-            </span>
-            <span className="size-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center font-bold">
-              <CheckCircle2 className="size-4" />
-            </span>
-          </div>
-          <p className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-2">
-            {totalDonationsCoordinated}
-          </p>
-          <p className="text-[11px] text-dark-5 dark:text-dark-6 mt-1">
-            Bags provided by hall donors
-          </p>
-        </div>
-      </div>
-
       {/* Roster Controls & Filters */}
-      <div className="p-4 rounded-2xl bg-white dark:bg-dark-2 border border-stroke dark:border-dark-3 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div className="p-3.5 rounded-2xl bg-white dark:bg-dark-2 border border-stroke dark:border-dark-3 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-dark-5 dark:text-dark-6" />
           <input
@@ -279,11 +262,11 @@ export default function MyClubPage() {
           />
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
           <select
             value={selectedRoleFilter}
             onChange={(e) => setSelectedRoleFilter(e.target.value)}
-            className="w-full sm:w-auto px-3 py-2 rounded-xl border border-stroke dark:border-dark-4 bg-gray-1 dark:bg-dark-3 text-dark dark:text-white text-xs font-medium focus:outline-hidden focus:border-primary transition"
+            className="flex-1 sm:flex-none px-3 py-2 rounded-xl border border-stroke dark:border-dark-4 bg-gray-1 dark:bg-dark-3 text-dark dark:text-white text-xs font-medium focus:outline-hidden focus:border-primary transition"
           >
             <option value="all">All Member Roles</option>
             {AVAILABLE_ROLES.map((r) => (
@@ -292,10 +275,40 @@ export default function MyClubPage() {
               </option>
             ))}
           </select>
+
+          <div className="inline-flex items-center rounded-xl border border-stroke dark:border-dark-4 bg-gray-1 dark:bg-dark-3 p-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              aria-label="Grid view"
+              title="Grid view"
+              className={`p-1.5 rounded-lg transition cursor-pointer ${
+                viewMode === "grid"
+                  ? "bg-white dark:bg-dark-2 text-rose-600 shadow-xs"
+                  : "text-dark-5 dark:text-dark-6 hover:text-dark dark:hover:text-white"
+              }`}
+            >
+              <LayoutGrid className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              aria-label="List view"
+              title="List view"
+              className={`p-1.5 rounded-lg transition cursor-pointer ${
+                viewMode === "list"
+                  ? "bg-white dark:bg-dark-2 text-rose-600 shadow-xs"
+                  : "text-dark-5 dark:text-dark-6 hover:text-dark dark:hover:text-white"
+              }`}
+            >
+              <List className="size-4" />
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Volunteer Members Roster List */}
+      {/* Volunteer Members Roster (Grid or List) */}
+      {viewMode === "grid" ? (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filteredVolunteers.map((vol) => {
           const isCurrentUser = vol.id === currentVolunteer.id;
@@ -414,6 +427,101 @@ export default function MyClubPage() {
           );
         })}
       </div>
+      ) : (
+        <div className="rounded-2xl bg-white dark:bg-dark-2 border border-stroke dark:border-dark-3 shadow-xs divide-y divide-stroke dark:divide-dark-3 overflow-hidden">
+          {filteredVolunteers.map((vol) => {
+            const isCurrentUser = vol.id === currentVolunteer.id;
+            const isEditing = editingVolunteerId === vol.id;
+
+            return (
+              <div
+                key={vol.id}
+                className={`px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition ${
+                  isCurrentUser ? "bg-rose-50/50 dark:bg-rose-950/20" : "hover:bg-gray-1/60 dark:hover:bg-dark-3/40"
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`size-9 rounded-xl flex items-center justify-center font-black text-white text-sm shrink-0 ${
+                      vol.avatarBg || "bg-rose-600"
+                    }`}
+                  >
+                    {vol.name.charAt(0)}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-xs text-dark dark:text-white truncate">
+                        {vol.name}
+                      </span>
+                      {isCurrentUser && (
+                        <span className="text-[10px] font-black px-1.5 py-0.2 rounded bg-rose-600 text-white shrink-0">
+                          You
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-dark-5 dark:text-dark-6 truncate">
+                      {vol.department || "University of Dhaka"} • ID: {vol.studentId || "N/A"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 sm:justify-end">
+                  {isEditing ? (
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        value={newRoleValue}
+                        onChange={(e) => setNewRoleValue(e.target.value)}
+                        className="px-2 py-1 rounded-lg border border-primary bg-white dark:bg-dark-2 text-dark dark:text-white text-xs font-bold"
+                      >
+                        {AVAILABLE_ROLES.map((r) => (
+                          <option key={r} value={r}>
+                            {r}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        onClick={() => handleSaveRole(vol.id)}
+                        className="p-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
+                        title="Save Role"
+                      >
+                        <Check className="size-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300">
+                        <Award className="size-3" />
+                        <span>{vol.role}</span>
+                      </span>
+                      {isExecutiveOrAdmin && (
+                        <button
+                          onClick={() => handleStartEditRole(vol)}
+                          className="text-[11px] font-bold text-dark-5 hover:text-primary transition cursor-pointer"
+                          title="Change Role"
+                        >
+                          <Edit2 className="size-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  <span className="font-mono text-xs text-dark dark:text-white">
+                    {vol.phone}
+                  </span>
+
+                  <a
+                    href={getSafeTelUri(vol.phone)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 text-xs font-bold transition shrink-0"
+                  >
+                    <PhoneCall className="size-3" />
+                    <span>Call</span>
+                  </a>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Add Member Modal */}
       {showAddModal && (

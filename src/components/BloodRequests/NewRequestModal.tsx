@@ -9,6 +9,7 @@ import {
   getShortHallUnit,
 } from "@/types/badhon";
 import { useBadhon } from "@/context/badhon-context";
+import { useDialog } from "@/components/ui/dialog-provider";
 import { sanitizeInputText, validateAndSanitizePhone } from "@/utils/security";
 import {
   AlertCircle,
@@ -83,11 +84,12 @@ function getCachedTargetUnits(ownUnit: HallUnit): HallUnit[] {
   } catch (error) {
     console.warn("Failed to retrieve cached target units:", error);
   }
-  return [...ALL_HALL_UNITS];
+  return [ownUnit];
 }
 
 export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalProps) {
   const { currentVolunteer } = useBadhon();
+  const { showAlert } = useDialog();
   const ownUnit = currentVolunteer.hallUnit;
 
   const todayStr = useMemo(() => new Date().toISOString().split("T")[0], []);
@@ -188,13 +190,23 @@ export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalPr
       120,
     );
 
-    if (!cleanPatient) return alert("Please enter patient name");
-    if (!cleanReason) return alert("Please enter the reason / condition");
-    if (!finalHospital) return alert("Please select or enter hospital name");
+    if (!cleanPatient) {
+      void showAlert("Please enter patient name", "Validation Error");
+      return;
+    }
+    if (!cleanReason) {
+      void showAlert("Please enter the reason / condition", "Validation Error");
+      return;
+    }
+    if (!finalHospital) {
+      void showAlert("Please select or enter hospital name", "Validation Error");
+      return;
+    }
 
     const phoneValidation = validateAndSanitizePhone(contactPhone);
     if (!phoneValidation.valid) {
-      return alert(phoneValidation.error || "Please enter a valid contact phone number.");
+      void showAlert(phoneValidation.error || "Please enter a valid contact phone number.", "Invalid Phone");
+      return;
     }
 
     const finalVisibleUnits = Array.from(new Set([ownUnit, ...selectedUnits]));
@@ -298,7 +310,7 @@ export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalPr
               >
                 <span className="flex items-center gap-2">
                   <Users className="size-4" />
-                  <span>All 16 DU Halls (Recommended)</span>
+                  <span>All Units</span>
                 </span>
                 {selectedUnits.length === ALL_HALL_UNITS.length && <Check className="size-4" />}
               </button>
@@ -314,7 +326,7 @@ export function NewRequestModal({ isOpen, onClose, onSubmit }: NewRequestModalPr
               >
                 <span className="flex items-center gap-2">
                   <Building2 className="size-4" />
-                  <span>My Hall Only ({getShortHallUnit(ownUnit)})</span>
+                  <span>My Unit Only ({getShortHallUnit(ownUnit)})</span>
                 </span>
                 {selectedUnits.length === 1 && selectedUnits[0] === ownUnit && (
                   <Check className="size-4" />

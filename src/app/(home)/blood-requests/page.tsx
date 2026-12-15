@@ -4,6 +4,7 @@ import { NewRequestModal } from "@/components/BloodRequests/NewRequestModal";
 import { RequestCard } from "@/components/BloodRequests/RequestCard";
 import { RequestDetailsModal } from "@/components/BloodRequests/RequestDetailsModal";
 import { useBadhon } from "@/context/badhon-context";
+import { useDialog } from "@/components/ui/dialog-provider";
 import { ALL_BLOOD_GROUPS, ALL_HALL_UNITS, BloodGroup, BloodRequest, isRequestVisibleToUnit } from "@/types/badhon";
 import {
   Building2,
@@ -22,6 +23,7 @@ const BLOOD_GROUPS = ALL_BLOOD_GROUPS;
 function BloodRequestsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { showPrompt } = useDialog();
   const {
     bloodRequests,
     currentVolunteer,
@@ -205,36 +207,26 @@ function BloodRequestsContent() {
 
           <div className="flex items-center gap-1 p-1 rounded-xl bg-gray-1 dark:bg-dark-3 self-start sm:self-auto">
             <button
-              onClick={() => setVisibilityScope("visible")}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
-                visibilityScope === "visible"
-                  ? "bg-rose-600 text-white shadow-xs"
-                  : "text-dark-5 dark:text-dark-6 hover:text-dark dark:hover:text-white"
-              }`}
-            >
-              <Eye className="size-3" />
-              <span>Shared With Us ({scopeCounts.visibleCount})</span>
-            </button>
-            <button
               onClick={() => setVisibilityScope("own")}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                 visibilityScope === "own"
                   ? "bg-rose-600 text-white shadow-xs"
                   : "text-dark-5 dark:text-dark-6 hover:text-dark dark:hover:text-white"
               }`}
             >
               <ShieldCheck className="size-3" />
-              <span>Our Unit Only ({scopeCounts.ownCount})</span>
+              <span>My Unit ({scopeCounts.ownCount})</span>
             </button>
             <button
-              onClick={() => setVisibilityScope("all")}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
-                visibilityScope === "all"
+              onClick={() => setVisibilityScope("visible")}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                visibilityScope === "visible"
                   ? "bg-rose-600 text-white shadow-xs"
                   : "text-dark-5 dark:text-dark-6 hover:text-dark dark:hover:text-white"
               }`}
             >
-              <span>All Campus ({scopeCounts.totalCount})</span>
+              <Eye className="size-3" />
+              <span>All ({scopeCounts.visibleCount})</span>
             </button>
           </div>
         </div>
@@ -341,9 +333,13 @@ function BloodRequestsContent() {
               request={request}
               onOpenDetails={(req) => setSelectedRequest(req)}
               onMarkCompleted={(id) => markRequestCompleted(id)}
-              onCancelRequest={(id) => {
-                const reason = prompt("Enter cancellation reason:");
-                if (reason) markRequestCancelled(id, reason);
+              onCancelRequest={async (id) => {
+                const reason = await showPrompt(
+                  "Enter the reason for cancelling this blood request:",
+                  "e.g. Arranged from another source",
+                  "Cancel Blood Request",
+                );
+                if (reason && reason.trim()) markRequestCancelled(id, reason.trim());
               }}
             />
           ))}

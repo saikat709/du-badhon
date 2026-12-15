@@ -3,7 +3,7 @@
 import { RequestCard } from "@/components/BloodRequests/RequestCard";
 import { RequestDetailsModal } from "@/components/BloodRequests/RequestDetailsModal";
 import { useBadhon, isDonorEligible, isLockActive } from "@/context/badhon-context";
-import { ALL_BLOOD_GROUPS, ALL_HALL_UNITS, BloodGroup, BloodRequest, isRequestVisibleToUnit } from "@/types/badhon";
+import { ALL_BLOOD_GROUPS, ALL_HALL_UNITS, BloodGroup, BloodRequest, getShortHallUnit, isRequestVisibleToUnit } from "@/types/badhon";
 import {
   Activity,
   AlertOctagon,
@@ -39,23 +39,24 @@ function DashboardContent() {
   // Default to volunteer's assigned hall unit
   const [viewScope, setViewScope] = useState<"hall" | "campus">("hall");
 
-  // Active requests needing fulfillment (filtered by hall visibility when in hall scope)
+  // Active requests needing fulfillment:
+  // "hall" = requests created/managed by my unit; "campus" ("All") = my unit + shared requests connected to my unit
   const activeRequests = useMemo(() => {
     return bloodRequests.filter((r) => {
       if (r.status !== "active" && r.status !== "partially_managed") return false;
       if (viewScope === "hall") {
-        return isRequestVisibleToUnit(r, currentVolunteer.hallUnit);
+        return !r.createdByVolunteerHall || r.createdByVolunteerHall === currentVolunteer.hallUnit;
       }
-      return true;
+      return isRequestVisibleToUnit(r, currentVolunteer.hallUnit);
     });
   }, [bloodRequests, viewScope, currentVolunteer.hallUnit]);
 
-  // Donors in user's hall unit vs campus
+  // Donors in user's unit
   const hallDonors = useMemo(() => {
     return donors.filter((d) => d.hallUnit === currentVolunteer.hallUnit);
   }, [donors, currentVolunteer.hallUnit]);
 
-  const activeDonorsList = viewScope === "hall" ? hallDonors : donors;
+  const activeDonorsList = hallDonors;
 
   // Blood group availability map
   const groupStats = useMemo(() => {
@@ -127,7 +128,7 @@ function DashboardContent() {
                 <strong className="text-amber-300">
                   {activeRequests.length} active emergency requests
                 </strong>{" "}
-                ({totalBagsNeeded} bags needed) across DU today.
+                ({totalBagsNeeded} bags currently needed)
               </p>
             </div>
           </div>
@@ -163,7 +164,7 @@ function DashboardContent() {
                     : "text-rose-200 hover:text-white"
                 }`}
               >
-                My Hall ({currentVolunteer.hallUnit.split(" ")[0]})
+                My Unit
               </button>
               <button
                 onClick={() => setViewScope("campus")}
@@ -173,7 +174,7 @@ function DashboardContent() {
                     : "text-rose-200 hover:text-white"
                 }`}
               >
-                All 16 DU Halls
+                All
               </button>
             </div>
           </div>
@@ -183,7 +184,7 @@ function DashboardContent() {
             className="inline-flex items-center gap-1.5 text-rose-200 hover:text-white font-bold transition"
           >
             <Users className="w-3.5 h-3.5" />
-            <span>Contact Other Hall Executives →</span>
+            <span>View Unit Directory →</span>
           </Link>
         </div>
 
@@ -229,7 +230,7 @@ function DashboardContent() {
         <div className="bg-white dark:bg-dark-2 p-5 rounded-2xl border border-stroke dark:border-dark-3 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs text-dark-5 dark:text-dark-6 font-bold uppercase tracking-wider">
-              {viewScope === "hall" ? "Ready in My Hall" : "Ready Donors (90d+)"}
+              Ready in My Unit
             </span>
             <span className="size-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center font-black">
               <ShieldCheck className="size-4.5" />
@@ -239,7 +240,7 @@ function DashboardContent() {
             {readyDonorsCount}
           </p>
           <p className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold mt-1">
-            {viewScope === "hall" ? `Of ${hallDonors.length} registered donors` : "Available across DU halls"}
+            Of {hallDonors.length} registered unit donors
           </p>
         </div>
 

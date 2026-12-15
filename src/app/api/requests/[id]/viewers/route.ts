@@ -62,25 +62,13 @@ export async function POST(
     const { id: requestId } = await params;
     const session = await getSession();
 
-    let userId = session?.id;
-    let name = session?.name;
-    let hallUnit = session?.hallUnit;
-
-    if (!userId) {
-      // Allow fallback if sent in body for anonymous/demo sync
-      try {
-        const body = await req.json();
-        userId = body.userId;
-        name = body.name;
-        hallUnit = body.hallUnit;
-      } catch {
-        // empty body
-      }
-    }
+    const userId = session?.id || session?.userId;
+    const name = session?.name;
+    const hallUnit = session?.hallUnit;
 
     if (!userId || !name) {
       return NextResponse.json(
-        { success: false, message: "Unauthorized or missing user details" },
+        { success: false, message: "Unauthorized" },
         { status: 401 },
       );
     }

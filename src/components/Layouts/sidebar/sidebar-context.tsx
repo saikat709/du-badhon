@@ -1,7 +1,7 @@
 "use client";
 
 import { useIsMobile } from "@/hooks/use-mobile";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 type SidebarState = "expanded" | "collapsed";
 
@@ -12,6 +12,8 @@ type SidebarContextType = {
   isMobile: boolean;
   toggleSidebar: () => void;
 };
+
+const SIDEBAR_STORAGE_KEY = "badhon_sidebar_open_v1";
 
 const SidebarContext = createContext<SidebarContextType | null>(null);
 
@@ -33,14 +35,28 @@ export function SidebarProvider({
   const isMobile = useIsMobile();
   const [openOverride, setOpenOverride] = useState<boolean | null>(null);
 
-  const isOpen = openOverride !== null ? openOverride : (isMobile ? false : defaultOpen);
+  const isOpen = isMobile
+    ? openOverride !== null
+      ? openOverride
+      : false
+    : openOverride !== null
+      ? openOverride
+      : defaultOpen;
 
   function setIsOpen(open: boolean) {
     setOpenOverride(open);
+    if (!isMobile) {
+      try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, String(open));
+        document.cookie = `badhon_sidebar_open=${open}; path=/; max-age=31536000; SameSite=Lax`;
+      } catch {
+        // ignore storage errors
+      }
+    }
   }
 
   function toggleSidebar() {
-    setOpenOverride(!isOpen);
+    setIsOpen(!isOpen);
   }
 
   return (

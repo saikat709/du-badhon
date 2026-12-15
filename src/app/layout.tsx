@@ -57,7 +57,7 @@ export default function RootLayout({ children }: PropsWithChildren) {
     <html lang="en" suppressHydrationWarning>
       <body
         suppressHydrationWarning
-        className="antialiased bg-gray-2 dark:bg-[#020d1a] text-slate-800 dark:text-slate-100 min-h-screen"
+        className="antialiased bg-[#EEF2F6] dark:bg-[#020d1a] text-slate-800 dark:text-slate-100 min-h-screen"
       >
         <Providers>
           <NextTopLoader color="#E11D48" showSpinner={false} />

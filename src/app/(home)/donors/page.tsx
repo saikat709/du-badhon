@@ -4,6 +4,7 @@ import { CallDonorModal } from "@/components/Donors/CallDonorModal";
 import { DonorCard } from "@/components/Donors/DonorCard";
 import { NewDonorModal } from "@/components/Donors/NewDonorModal";
 import { useBadhon, isDonorEligible, isLockActive } from "@/context/badhon-context";
+import { useDialog } from "@/components/ui/dialog-provider";
 import { ALL_BLOOD_GROUPS, ALL_HALL_UNITS, BloodGroup, Donor, HallUnit } from "@/types/badhon";
 import {
   Droplet,
@@ -19,6 +20,7 @@ const HALL_UNITS = ALL_HALL_UNITS;
 
 function DonorsContent() {
   const { donors, addDonor, startCallingDonor } = useBadhon();
+  const { showAlert } = useDialog();
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState<string>("all");
@@ -55,7 +57,7 @@ function DonorsContent() {
   const handleStartCall = (donor: Donor) => {
     const res = startCallingDonor(donor.id);
     if (!res.success) {
-      alert(res.message);
+      void showAlert(res.message || "Unable to start call.", "Donor Locked");
       return;
     }
     setActiveCallDonor(donor);

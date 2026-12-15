@@ -1,6 +1,5 @@
 "use client";
 
-import { SmartAppButton } from "@/components/PWA/PWAInstaller";
 import { ThemeToggleSwitch } from "@/components/Layouts/header/theme-toggle";
 import { useBadhon, isDonorEligible } from "@/context/badhon-context";
 import { ALL_BLOOD_GROUPS, ALL_HALL_UNITS, BloodGroup, HallUnit } from "@/types/badhon";
@@ -17,7 +16,6 @@ import {
   HeartHandshake,
   Lock,
   Menu,
-  Phone,
   Plus,
   Search,
   ShieldCheck,
@@ -93,10 +91,13 @@ const FAQS = [
 export default function HomePage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeFaq, setActiveFaq] = useState<number | null>(0);
-  const { donors, bloodRequests, volunteers } = useBadhon();
+  const { donors, bloodRequests, publicSummary } = useBadhon();
 
   // Donor readiness stats per blood group
   const readyDonorsByGroup = useMemo(() => {
+    if (donors.length === 0 && publicSummary?.readyDonorsByGroup) {
+      return publicSummary.readyDonorsByGroup;
+    }
     const counts: Record<string, number> = {};
     BLOOD_GROUPS.forEach((bg) => {
       counts[bg] = donors.filter(
@@ -104,21 +105,27 @@ export default function HomePage() {
       ).length;
     });
     return counts;
-  }, [donors]);
+  }, [donors, publicSummary]);
 
   // Urgent ongoing blood requests (active or partially managed)
   const urgentRequests = useMemo(() => {
+    if (bloodRequests.length === 0 && publicSummary?.urgentRequests) {
+      return publicSummary.urgentRequests;
+    }
     return bloodRequests
       .filter((r) => r.status === "active" || r.status === "partially_managed")
       .slice(0, 3);
-  }, [bloodRequests]);
+  }, [bloodRequests, publicSummary]);
 
   // Total completed bags
   const totalBagsCompleted = useMemo(() => {
+    if (bloodRequests.length === 0 && publicSummary) {
+      return publicSummary.totalBagsCompleted;
+    }
     return bloodRequests
       .filter((r) => r.status === "completed")
       .reduce((sum, r) => sum + r.managedBags, 0);
-  }, [bloodRequests]);
+  }, [bloodRequests, publicSummary]);
 
   return (
     <main className="min-h-screen bg-slate-50 dark:bg-[#020d1a] flex flex-col font-sans relative text-slate-800 dark:text-slate-100 selection:bg-rose-500 selection:text-white">
@@ -186,14 +193,12 @@ export default function HomePage() {
 
           {/* Action Cluster */}
           <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-            <SmartAppButton />
             <ThemeToggleSwitch />
 
             <Link
               href="/dashboard"
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-600/20 transition active:scale-95"
             >
-              <span className="hidden sm:inline">Coordinator</span>
               <span>Dashboard</span>
               <ArrowRight className="size-3.5" />
             </Link>
@@ -254,16 +259,16 @@ export default function HomePage() {
         {/* Layer 1: Background Image */}
         <div className="absolute inset-0 z-0">
           <Image
-            src="/images/badhon-banner.jpg"
-            alt="Badhon Dhaka University Banner"
+            src="/images/hero-blood-donation.jpg"
+            alt="Voluntary blood donation at Dhaka University"
             fill
             priority
-            className="object-cover object-center filter brightness-[0.4] contrast-[1.1] scale-105"
+            className="object-cover object-center filter brightness-[0.55] contrast-[1.05] scale-105"
           />
         </div>
 
         {/* Layer 2: Gradient Backdrop Overlay */}
-        <div className="absolute inset-0 z-0 bg-gradient-to-b from-rose-950/85 via-slate-950/90 to-[#020d1a] pointer-events-none" />
+        <div className="absolute inset-0 z-0 bg-gradient-to-b from-rose-950/75 via-slate-950/80 to-[#020d1a] pointer-events-none" />
 
         {/* Layer 3: Ambient Radial Glow Lights */}
         <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[700px] h-[350px] bg-rose-600/30 blur-[140px] rounded-full pointer-events-none z-0" />
@@ -488,7 +493,7 @@ export default function HomePage() {
 
                 <div>
                   <h3 className="font-bold text-sm text-dark dark:text-white truncate">
-                    {req.patientName}
+                    {req.reason || "Emergency Blood Requirement"}
                   </h3>
                   <p className="text-xs text-dark-5 dark:text-dark-6 truncate mt-0.5">
                     {req.hospital}
@@ -587,10 +592,10 @@ export default function HomePage() {
               </span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-black text-dark dark:text-white mt-1">
-              Find Your Hall Coordinators
+              16 Residential Hall Units
             </h2>
             <p className="text-xs text-dark-5 dark:text-dark-6">
-              Direct emergency contacts for student presidents and secretaries in every residential hall.
+              Coordinated voluntary blood donation units across every Dhaka University hall. Sign in to connect with unit coordinators.
             </p>
           </div>
 
@@ -619,43 +624,26 @@ export default function HomePage() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {cluster.halls.map((hallName) => {
-                  const leadVol = volunteers.find((v) => v.hallUnit === hallName);
-                  return (
-                    <div
-                      key={hallName}
-                      className="p-3.5 rounded-2xl bg-gray-1/60 dark:bg-dark-3/60 border border-stroke dark:border-dark-4 flex items-center justify-between gap-3 hover:border-rose-400 transition"
-                    >
-                      <div className="min-w-0">
-                        <h4 className="font-bold text-xs text-dark dark:text-white truncate">
-                          {hallName}
-                        </h4>
-                        {leadVol && (
-                          <p className="text-[10px] text-rose-600 dark:text-rose-400 font-semibold truncate mt-0.5">
-                            {leadVol.name} ({leadVol.role})
-                          </p>
-                        )}
-                      </div>
-
-                      {leadVol ? (
-                        <Link
-                          href={`/hall-units?unit=${encodeURIComponent(hallName)}`}
-                          className="size-8 rounded-xl bg-white dark:bg-dark-2 border border-stroke dark:border-dark-4 flex items-center justify-center text-dark-5 hover:text-rose-600 transition shrink-0"
-                          title={`View ${hallName} Unit Coordinator`}
-                        >
-                          <ChevronRight className="size-4" />
-                        </Link>
-                      ) : (
-                        <Link
-                          href="/hall-units"
-                          className="size-8 rounded-xl bg-white dark:bg-dark-2 border border-stroke dark:border-dark-4 flex items-center justify-center text-dark-5 hover:text-rose-600 transition shrink-0"
-                        >
-                          <ChevronRight className="size-4" />
-                        </Link>
-                      )}
+                {cluster.halls.map((hallName) => (
+                  <Link
+                    key={hallName}
+                    href={`/hall-units?unit=${encodeURIComponent(hallName)}`}
+                    className="p-3.5 rounded-2xl bg-gray-1/60 dark:bg-dark-3/60 border border-stroke dark:border-dark-4 flex items-center justify-between gap-3 hover:border-rose-400 transition group"
+                  >
+                    <div className="min-w-0">
+                      <h4 className="font-bold text-xs text-dark dark:text-white truncate">
+                        {hallName}
+                      </h4>
+                      <p className="text-[10px] text-dark-5 dark:text-dark-6 mt-0.5">
+                        Active Badhon Hall Unit
+                      </p>
                     </div>
-                  );
-                })}
+
+                    <span className="size-8 rounded-xl bg-white dark:bg-dark-2 border border-stroke dark:border-dark-4 flex items-center justify-center text-dark-5 group-hover:text-rose-600 transition shrink-0">
+                      <ChevronRight className="size-4" />
+                    </span>
+                  </Link>
+                ))}
               </div>
             </div>
           ))}
@@ -737,37 +725,30 @@ export default function HomePage() {
       </section>
 
       {/* ================================================================= */}
-      {/* 8. PWA & ANDROID MOBILE APP BANNER                                */}
+      {/* 8. ANDROID MOBILE APP BANNER                                      */}
       {/* ================================================================= */}
       <section className="py-14 px-4 bg-gradient-to-r from-rose-900 via-rose-950 to-slate-900 text-white">
         <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-between gap-8">
           <div className="space-y-3 max-w-xl text-center md:text-left">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-rose-300 text-xs font-bold">
               <Smartphone className="size-3.5" />
-              <span>Offline Ready • Install App & Android Download</span>
+              <span>Official Android APK</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
               Get the Official DU Badhon App on Your Phone
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Don&apos;t get stuck during emergency hospital runs. Install DU Badhon directly from your browser or download for Android for instant one-tap donor search and offline hall contact lists.
+              Don&apos;t get stuck during emergency hospital runs. Download the official DU Badhon Android app for instant one-tap donor search and quick hall unit access.
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center gap-3 shrink-0">
+          <div className="flex items-center shrink-0">
             <Link
               href="/download-app"
               className="px-6 py-3.5 rounded-xl font-bold bg-white text-rose-900 hover:bg-rose-50 text-xs shadow-xl transition active:scale-95 flex items-center gap-2"
             >
               <Download className="size-4" />
               <span>Download for Android</span>
-            </Link>
-            <Link
-              href="/download-app"
-              className="px-6 py-3.5 rounded-xl font-bold bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs transition active:scale-95 flex items-center gap-2"
-            >
-              <Smartphone className="size-4" />
-              <span>Install Web App</span>
             </Link>
           </div>
         </div>

@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  SAMPLE_BLOOD_REQUESTS,
-  SAMPLE_DONORS,
-  SAMPLE_VOLUNTEERS,
-} from "@/data/badhon-seed";
+import { SAMPLE_VOLUNTEERS } from "@/data/badhon-seed";
 import {
   BagSlot,
   BloodGroup,
@@ -16,7 +12,22 @@ import {
   UrgencyLevel,
   VolunteerMember,
 } from "@/types/badhon";
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+
+export interface PublicSummary {
+  readyDonorsByGroup: Record<string, number>;
+  urgentRequests: Array<{
+    id: string;
+    bloodGroup: string;
+    isPlasma: boolean;
+    hospital: string;
+    urgency: string;
+    reason: string;
+    managedBags: number;
+    totalBags: number;
+  }>;
+  totalBagsCompleted: number;
+}
 
 interface BadhonContextType {
   volunteers: VolunteerMember[];
@@ -24,6 +35,7 @@ interface BadhonContextType {
   switchVolunteer: (id: string) => void;
   donors: Donor[];
   bloodRequests: BloodRequest[];
+  publicSummary: PublicSummary | null;
   activeCallingModalDonor: Donor | null;
   setActiveCallingModalDonor: (donor: Donor | null) => void;
   requestViewers: Record<string, { userId: string; name: string; hallUnit: string }[]>;
@@ -73,18 +85,11 @@ interface BadhonContextType {
   ) => void;
   addDonor: (donor: Omit<Donor, "id" | "callHistory" | "totalDonations" | "currentLock">) => Donor;
   resetToSampleData: () => void;
+  refreshState: () => Promise<void>;
 }
 
 const BadhonContext = createContext<BadhonContextType | undefined>(undefined);
 
-const STORAGE_KEYS = {
-  VOLUNTEERS: "badhon_volunteers_v1",
-  CURRENT_VOLUNTEER: "badhon_current_volunteer_v1",
-  DONORS: "badhon_donors_v1",
-  REQUESTS: "badhon_requests_v1",
-};
-
-// Maximum lock duration before a donor lock automatically expires (10 minutes)
 export const LOCK_TTL_MS = 10 * 60 * 1000;
 
 export function isLockActive(lock: Donor["currentLock"]): boolean {
@@ -107,55 +112,39 @@ export function getDaysSinceDonation(lastDonationDate: string | null | undefined
 
 export function isDonorEligible(lastDonationDate: string | null | undefined): boolean {
   const days = getDaysSinceDonation(lastDonationDate);
-  if (days === null) return true; // First time donor is ready
+  if (days === null) return true;
   return days >= 90;
 }
 
-function getStored<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") return fallback;
-  try {
-    const item = localStorage.getItem(key);
-    return item ? JSON.parse(item) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function getInitialVolunteers(): VolunteerMember[] {
-  const stored = getStored<VolunteerMember[] | null>(STORAGE_KEYS.VOLUNTEERS, null);
-  if (!stored) return SAMPLE_VOLUNTEERS;
-  const existingIds = new Set(stored.map((v) => v.id));
-  return [...stored, ...SAMPLE_VOLUNTEERS.filter((v) => !existingIds.has(v.id))];
-}
-
-function getInitialCurrentVolunteer(): VolunteerMember {
-  const stored = getStored<VolunteerMember | null>(STORAGE_KEYS.CURRENT_VOLUNTEER, null);
-  if (!stored) return SAMPLE_VOLUNTEERS[0];
-  return SAMPLE_VOLUNTEERS.find((v) => v.id === stored.id) || SAMPLE_VOLUNTEERS[0];
-}
-
-function getInitialRequests(): BloodRequest[] {
-  const stored = getStored<BloodRequest[] | null>(STORAGE_KEYS.REQUESTS, null);
-  if (!stored) return SAMPLE_BLOOD_REQUESTS;
-  const existingIds = new Set(stored.map((r) => r.id));
-  return [...stored, ...SAMPLE_BLOOD_REQUESTS.filter((r) => !existingIds.has(r.id))];
-}
-
 export function BadhonProvider({ children }: { children: React.ReactNode }) {
-  const [volunteers, setVolunteers] = useState<VolunteerMember[]>(getInitialVolunteers);
-  const [currentVolunteer, setCurrentVolunteer] = useState<VolunteerMember>(
-    getInitialCurrentVolunteer,
-  );
-  const [donors, setDonors] = useState<Donor[]>(() =>
-    getStored<Donor[]>(STORAGE_KEYS.DONORS, SAMPLE_DONORS),
-  );
-  const [bloodRequests, setBloodRequests] = useState<BloodRequest[]>(getInitialRequests);
+  const [volunteers, setVolunteers] = useState<VolunteerMember[]>(SAMPLE_VOLUNTEERS);
+  const [currentVolunteer, setCurrentVolunteer] = useState<VolunteerMember>(SAMPLE_VOLUNTEERS[0]);
+  const [donors, setDonors] = useState<Donor[]>([]);
+  const [bloodRequests, setBloodRequests] = useState<BloodRequest[]>([]);
+  const [publicSummary, setPublicSummary] = useState<PublicSummary | null>(null);
   const [activeCallingModalDonor, setActiveCallingModalDonor] = useState<Donor | null>(null);
   const [requestViewers, setRequestViewers] = useState<
     Record<string, { userId: string; name: string; hallUnit: string }[]>
   >({});
 
-  // Sync with authenticated user session
+  const refreshState = useCallback(async () => {
+    try {
+      const res = await fetch("/api/badhon/state", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.authenticated) {
+        if (Array.isArray(data.volunteers)) setVolunteers(data.volunteers);
+        if (Array.isArray(data.donors)) setDonors(data.donors);
+        if (Array.isArray(data.bloodRequests)) setBloodRequests(data.bloodRequests);
+      } else if (data.publicSummary) {
+        setPublicSummary(data.publicSummary);
+      }
+    } catch {
+      // Offline or transient network error
+    }
+  }, []);
+
+  // Hydrate authenticated user + database state on mount
   useEffect(() => {
     fetch("/api/auth/me")
       .then((res) => (res.ok ? res.json() : null))
@@ -174,153 +163,92 @@ export function BadhonProvider({ children }: { children: React.ReactNode }) {
           }));
         }
       })
-      .catch(() => {
-        // use fallback initial
-      });
-  }, []);
+      .catch(() => {});
 
-  // Realtime Call Locks Sync via SSE (/api/locks/stream)
+    refreshState();
+  }, [refreshState]);
+
+  // Unified lightweight polling for locks, viewer presence, and state sync
   useEffect(() => {
     if (typeof window === "undefined") return;
-    let es: EventSource | null = null;
-    let pollInterval: NodeJS.Timeout | null = null;
 
-    const applyLocksUpdate = (
-      serverLocks: Array<{
-        donorId: string;
-        lockedByUserId: string;
-        lockedByUserName: string;
-        lockedByUserHall: string;
-        lockedAt: string;
-        expiresAt: string;
-      }>,
-    ) => {
-      const lockMap = new Map(serverLocks.map((l) => [l.donorId, l]));
-      setDonors((prev) =>
-        prev.map((d) => {
-          const sl = lockMap.get(d.id);
-          if (sl) {
-            return {
-              ...d,
-              currentLock: {
-                lockedByVolunteerId: sl.lockedByUserId,
-                lockedByVolunteerName: sl.lockedByUserName,
-                lockedByVolunteerHall: sl.lockedByUserHall,
-                lockedAt: sl.lockedAt,
-                expiresAt: sl.expiresAt,
-              },
-            };
-          } else if (d.currentLock) {
-            return { ...d, currentLock: null };
-          }
-          return d;
-        }),
-      );
-    };
-
-    const pollFallback = async () => {
+    const syncLocksAndViewers = async () => {
       try {
-        const res = await fetch("/api/locks");
-        if (res.ok) {
-          const data = await res.json();
-          if (data.success && Array.isArray(data.locks)) {
-            applyLocksUpdate(data.locks);
+        const [locksRes, viewersRes] = await Promise.all([
+          fetch("/api/locks", { cache: "no-store" }),
+          fetch("/api/requests/viewers", { cache: "no-store" }),
+        ]);
+
+        if (locksRes.ok) {
+          const locksData = await locksRes.json();
+          if (locksData.success && Array.isArray(locksData.locks)) {
+            const lockMap = new Map<string, {
+              donorId: string;
+              lockedByUserId: string;
+              lockedByUserName: string;
+              lockedByUserHall: string;
+              lockedAt: string;
+              expiresAt: string;
+            }>(locksData.locks.map((l: { donorId: string }) => [l.donorId, l]));
+
+            setDonors((prev) =>
+              prev.map((d) => {
+                const sl = lockMap.get(d.id);
+                if (sl) {
+                  return {
+                    ...d,
+                    currentLock: {
+                      lockedByVolunteerId: sl.lockedByUserId,
+                      lockedByVolunteerName: sl.lockedByUserName,
+                      lockedByVolunteerHall: sl.lockedByUserHall,
+                      lockedAt: sl.lockedAt,
+                      expiresAt: sl.expiresAt,
+                    },
+                  };
+                }
+                return d.currentLock ? { ...d, currentLock: null } : d;
+              }),
+            );
+          }
+        }
+
+        if (viewersRes.ok) {
+          const viewersData = await viewersRes.json();
+          if (viewersData?.viewers) {
+            setRequestViewers(viewersData.viewers);
           }
         }
       } catch {
-        // network error
+        // Ignore transient network errors
       }
     };
 
-    try {
-      es = new EventSource("/api/locks/stream");
-      es.onmessage = (event) => {
-        try {
-          const data = JSON.parse(event.data);
-          if (data?.type === "locks_update" && Array.isArray(data.locks)) {
-            applyLocksUpdate(data.locks);
-            if (pollInterval) {
-              clearInterval(pollInterval);
-              pollInterval = null;
-            }
-          }
-        } catch {
-          // ignore comments/heartbeats
-        }
-      };
-      es.onerror = () => {
-        if (!pollInterval) {
-          pollInterval = setInterval(pollFallback, 8000);
-        }
-      };
-    } catch {
-      pollInterval = setInterval(pollFallback, 4000);
-    }
-
+    syncLocksAndViewers();
+    const fastInterval = setInterval(syncLocksAndViewers, 6000);
+    const stateInterval = setInterval(refreshState, 20000);
     return () => {
-      if (es) es.close();
-      if (pollInterval) clearInterval(pollInterval);
+      clearInterval(fastInterval);
+      clearInterval(stateInterval);
     };
-  }, []);
-
-  // Multi-volunteer search indicators heartbeat poll
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const fetchViewers = async () => {
-      try {
-        const res = await fetch("/api/requests/viewers");
-        if (res.ok) {
-          const data = await res.json();
-          if (data?.viewers) {
-            setRequestViewers(data.viewers);
-          }
-        }
-      } catch {
-        // ignore
-      }
-    };
-
-    fetchViewers();
-    const interval = setInterval(fetchViewers, 8000);
-    return () => clearInterval(interval);
-  }, []);
+  }, [refreshState]);
 
   const pulseViewer = (requestId: string) => {
     fetch(`/api/requests/${requestId}/viewers`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        userId: currentVolunteer.id,
-        name: currentVolunteer.name,
-        hallUnit: currentVolunteer.hallUnit,
-      }),
+      body: JSON.stringify({}),
     }).catch(() => {});
   };
 
-  // Save to LocalStorage on changes
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.VOLUNTEERS, JSON.stringify(volunteers));
-      localStorage.setItem(STORAGE_KEYS.CURRENT_VOLUNTEER, JSON.stringify(currentVolunteer));
-      localStorage.setItem(STORAGE_KEYS.DONORS, JSON.stringify(donors));
-      localStorage.setItem(STORAGE_KEYS.REQUESTS, JSON.stringify(bloodRequests));
-    } catch (e) {
-      console.error("Failed to persist Badhon data:", e);
-    }
-  }, [volunteers, currentVolunteer, donors, bloodRequests]);
-
   const switchVolunteer = (id: string) => {
     const found = volunteers.find((v) => v.id === id);
-    if (found) {
-      setCurrentVolunteer(found);
-    }
+    if (found) setCurrentVolunteer(found);
   };
 
   const startCallingDonor = (donorId: string) => {
     const target = donors.find((d) => d.id === donorId);
     if (!target) return { success: false, message: "Donor not found." };
 
-    // Check if active lock is held by another volunteer (respecting TTL)
     if (
       target.currentLock &&
       target.currentLock.lockedByVolunteerId !== currentVolunteer.id &&
@@ -338,7 +266,6 @@ export function BadhonProvider({ children }: { children: React.ReactNode }) {
 
     const now = new Date();
     const expires = new Date(now.getTime() + 180 * 1000);
-
     const newLock = {
       lockedByVolunteerId: currentVolunteer.id,
       lockedByVolunteerName: currentVolunteer.name,
@@ -347,11 +274,8 @@ export function BadhonProvider({ children }: { children: React.ReactNode }) {
       expiresAt: expires.toISOString(),
     };
 
-    setDonors((prev) =>
-      prev.map((d) => (d.id === donorId ? { ...d, currentLock: newLock } : d)),
-    );
+    setDonors((prev) => prev.map((d) => (d.id === donorId ? { ...d, currentLock: newLock } : d)));
 
-    // Call server to persist and broadcast lock
     fetch("/api/locks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -362,14 +286,8 @@ export function BadhonProvider({ children }: { children: React.ReactNode }) {
   };
 
   const releaseCallingDonor = (donorId: string) => {
-    setDonors((prev) =>
-      prev.map((d) => (d.id === donorId ? { ...d, currentLock: null } : d)),
-    );
-
-    // Release on server
-    fetch(`/api/locks?donorId=${donorId}`, {
-      method: "DELETE",
-    }).catch(() => {});
+    setDonors((prev) => prev.map((d) => (d.id === donorId ? { ...d, currentLock: null } : d)));
+    fetch(`/api/locks?donorId=${encodeURIComponent(donorId)}`, { method: "DELETE" }).catch(() => {});
   };
 
   const logCallOutcome = (
@@ -380,7 +298,7 @@ export function BadhonProvider({ children }: { children: React.ReactNode }) {
     bagNumber?: number,
   ) => {
     const newCallLog: CallLog = {
-      id: `call-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      id: `call-${Date.now()}`,
       volunteerId: currentVolunteer.id,
       volunteerName: currentVolunteer.name,
       volunteerHall: currentVolunteer.hallUnit,
@@ -390,26 +308,25 @@ export function BadhonProvider({ children }: { children: React.ReactNode }) {
     };
 
     setDonors((prev) =>
-      prev.map((d) => {
-        if (d.id !== donorId) return d;
-        return {
-          ...d,
-          currentLock: null,
-          callHistory: [newCallLog, ...d.callHistory],
-          notes: outcome === "ineligible" ? `Marked ineligible: ${comment}` : d.notes,
-        };
-      }),
+      prev.map((d) =>
+        d.id === donorId
+          ? {
+              ...d,
+              currentLock: null,
+              callHistory: [newCallLog, ...d.callHistory],
+              notes: outcome === "ineligible" ? `Marked ineligible: ${comment}` : d.notes,
+            }
+          : d,
+      ),
     );
 
-    // Release lock on server
-    fetch(`/api/locks?donorId=${donorId}`, {
-      method: "DELETE",
-    }).catch(() => {});
-
-    // If caller opted to assign directly to a blood request
-    if (assignToRequestId && bagNumber != null && outcome === "agreed") {
-      assignDonorToBag(assignToRequestId, bagNumber, donorId);
-    }
+    fetch("/api/calls", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ donorId, outcome, comment, assignToRequestId, bagNumber }),
+    })
+      .then(() => refreshState())
+      .catch(() => {});
   };
 
   const addBloodRequest = (data: {
@@ -426,23 +343,19 @@ export function BadhonProvider({ children }: { children: React.ReactNode }) {
     notes?: string;
     visibleUnits?: HallUnit[];
   }) => {
-    const assignedBags: BagSlot[] = Array.from(
-      { length: data.totalBags },
-      (_, i) => ({
-        bagNumber: i + 1,
-        status: "pending",
-      }),
-    );
-
-    // Ensure creator's own unit is always in visibleUnits
-    const finalVisibleUnits = data.visibleUnits && data.visibleUnits.length > 0
-      ? (data.visibleUnits.includes(currentVolunteer.hallUnit)
+    const assignedBags: BagSlot[] = Array.from({ length: data.totalBags }, (_, i) => ({
+      bagNumber: i + 1,
+      status: "pending",
+    }));
+    const finalVisibleUnits =
+      data.visibleUnits && data.visibleUnits.length > 0
+        ? data.visibleUnits.includes(currentVolunteer.hallUnit)
           ? data.visibleUnits
-          : [currentVolunteer.hallUnit, ...data.visibleUnits])
-      : [currentVolunteer.hallUnit];
+          : [currentVolunteer.hallUnit, ...data.visibleUnits]
+        : [currentVolunteer.hallUnit];
 
-    const newRequest: BloodRequest = {
-      id: `BR-${100 + bloodRequests.length + 1}`,
+    const optimistic: BloodRequest = {
+      id: `BR-temp-${Date.now()}`,
       ...data,
       visibleUnits: finalVisibleUnits,
       managedBags: 0,
@@ -453,60 +366,67 @@ export function BadhonProvider({ children }: { children: React.ReactNode }) {
       createdByVolunteerHall: currentVolunteer.hallUnit,
     };
 
-    setBloodRequests((prev) => [newRequest, ...prev]);
-    return newRequest;
+    setBloodRequests((prev) => [optimistic, ...prev]);
+
+    fetch("/api/requests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    })
+      .then(() => refreshState())
+      .catch(() => {});
+
+    return optimistic;
   };
 
-  const assignDonorToBag = (
-    requestId: string,
-    bagNumber: number,
-    donorId: string,
-  ) => {
+  const patchRequest = (requestId: string, payload: Record<string, unknown>) => {
+    fetch(`/api/requests/${encodeURIComponent(requestId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+      .then(() => refreshState())
+      .catch(() => {});
+  };
+
+  const assignDonorToBag = (requestId: string, bagNumber: number, donorId: string) => {
     const donor = donors.find((d) => d.id === donorId);
     if (!donor) return { success: false, message: "Donor not found." };
 
     setBloodRequests((prev) =>
       prev.map((req) => {
         if (req.id !== requestId) return req;
-
-        const updatedBags = req.assignedBags.map((slot) => {
-          if (slot.bagNumber === bagNumber) {
-            return {
-              ...slot,
-              donorId: donor.id,
-              donorName: donor.name,
-              donorPhone: donor.phone,
-              donorHall: donor.hallUnit,
-              assignedAt: new Date().toISOString(),
-              managedByVolunteerId: currentVolunteer.id,
-              managedByVolunteerName: currentVolunteer.name,
-              status: "assigned" as const,
-            };
-          }
-          return slot;
-        });
-
+        const updatedBags = req.assignedBags.map((slot) =>
+          slot.bagNumber === bagNumber
+            ? {
+                ...slot,
+                donorId: donor.id,
+                donorName: donor.name,
+                donorPhone: donor.phone,
+                donorHall: donor.hallUnit,
+                assignedAt: new Date().toISOString(),
+                managedByVolunteerId: currentVolunteer.id,
+                managedByVolunteerName: currentVolunteer.name,
+                status: "assigned" as const,
+              }
+            : slot,
+        );
         const managedCount = updatedBags.filter((s) => s.donorId != null).length;
-        const newStatus =
-          managedCount >= req.totalBags
-            ? ("managed" as const)
-            : managedCount > 0
-              ? ("partially_managed" as const)
-              : ("active" as const);
-
         return {
           ...req,
           assignedBags: updatedBags,
           managedBags: managedCount,
-          status: newStatus,
-          managedByVolunteerId: req.managedByVolunteerId || currentVolunteer.id,
-          managedByVolunteerName: req.managedByVolunteerName || currentVolunteer.name,
-          managedByVolunteerHall: req.managedByVolunteerHall || currentVolunteer.hallUnit,
-          managedAt: req.managedAt || new Date().toISOString(),
+          status:
+            managedCount >= req.totalBags
+              ? ("managed" as const)
+              : managedCount > 0
+                ? ("partially_managed" as const)
+                : ("active" as const),
         };
       }),
     );
 
+    patchRequest(requestId, { action: "assign_bag", bagNumber, donorId });
     return { success: true };
   };
 
@@ -514,83 +434,70 @@ export function BadhonProvider({ children }: { children: React.ReactNode }) {
     setBloodRequests((prev) =>
       prev.map((req) => {
         if (req.id !== requestId) return req;
-
-        const updatedBags = req.assignedBags.map((slot) => {
-          if (slot.bagNumber === bagNumber) {
-            return {
-              bagNumber: slot.bagNumber,
-              status: "pending" as const,
-            };
-          }
-          return slot;
-        });
-
+        const updatedBags = req.assignedBags.map((slot) =>
+          slot.bagNumber === bagNumber ? { bagNumber: slot.bagNumber, status: "pending" as const } : slot,
+        );
         const managedCount = updatedBags.filter((s) => s.donorId != null).length;
-        const newStatus =
-          managedCount >= req.totalBags
-            ? ("managed" as const)
-            : managedCount > 0
-              ? ("partially_managed" as const)
-              : ("active" as const);
-
         return {
           ...req,
           assignedBags: updatedBags,
           managedBags: managedCount,
-          status: newStatus,
+          status:
+            managedCount >= req.totalBags
+              ? ("managed" as const)
+              : managedCount > 0
+                ? ("partially_managed" as const)
+                : ("active" as const),
         };
       }),
     );
+    patchRequest(requestId, { action: "unassign_bag", bagNumber });
   };
 
   const confirmBagDonation = (requestId: string, bagNumber: number) => {
+    const today = new Date().toISOString().split("T")[0];
     const target = bloodRequests.find((r) => r.id === requestId);
-    if (!target) return;
-
-    const bag = target.assignedBags.find((b) => b.bagNumber === bagNumber);
-    if (!bag || !bag.donorId) return;
-
-    const now = new Date().toISOString();
-    const today = now.split("T")[0];
-
-    // Update donor records
-    setDonors((prev) =>
-      prev.map((d) =>
-        d.id === bag.donorId
-          ? {
-              ...d,
-              lastDonationDate: today,
-              totalDonations: d.totalDonations + 1,
-              isAvailable: true,
-            }
-          : d,
-      ),
-    );
-
-    // Update bag slot status
+    const bag = target?.assignedBags.find((b) => b.bagNumber === bagNumber);
+    if (bag?.donorId) {
+      setDonors((prev) =>
+        prev.map((d) =>
+          d.id === bag.donorId
+            ? { ...d, lastDonationDate: today, totalDonations: d.totalDonations + 1, isAvailable: true }
+            : d,
+        ),
+      );
+    }
     setBloodRequests((prev) =>
       prev.map((req) => {
         if (req.id !== requestId) return req;
         const updatedBags = req.assignedBags.map((b) =>
-          b.bagNumber === bagNumber
-            ? {
-                ...b,
-                status: "donated" as const,
-                donatedAt: now,
-                managedByVolunteerId: b.managedByVolunteerId || currentVolunteer.id,
-                managedByVolunteerName: b.managedByVolunteerName || currentVolunteer.name,
-              }
-            : b,
+          b.bagNumber === bagNumber ? { ...b, status: "donated" as const } : b,
         );
         const allDonated = updatedBags.every((b) => b.status === "donated");
         return {
           ...req,
           assignedBags: updatedBags,
           status: allDonated ? "completed" : req.status,
-          completedAt: allDonated ? now : req.completedAt,
         };
       }),
     );
+    patchRequest(requestId, { action: "confirm_bag", bagNumber });
+  };
+
+  const markRequestCompleted = (requestId: string, notes?: string) => {
+    setBloodRequests((prev) =>
+      prev.map((req) => (req.id === requestId ? { ...req, status: "completed" } : req)),
+    );
+    patchRequest(requestId, { action: "complete", notes });
+  };
+
+  const markRequestCancelled = (requestId: string, reason: string) => {
+    setBloodRequests((prev) =>
+      prev.map((req) =>
+        req.id === requestId ? { ...req, status: "cancelled", cancellationReason: reason } : req,
+      ),
+    );
+    patchRequest(requestId, { action: "cancel", reason });
   };
 
   const updateVolunteerRole = (volunteerId: string, newRole: string) => {
@@ -600,129 +507,55 @@ export function BadhonProvider({ children }: { children: React.ReactNode }) {
     if (currentVolunteer.id === volunteerId) {
       setCurrentVolunteer((prev) => ({ ...prev, role: newRole }));
     }
+    fetch("/api/volunteers", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ volunteerId, role: newRole }),
+    })
+      .then(() => refreshState())
+      .catch(() => {});
   };
 
   const addVolunteerMember = (data: Omit<VolunteerMember, "id">): VolunteerMember => {
-    const newMember: VolunteerMember = {
-      ...data,
-      id: `vol-${Date.now()}`,
-    };
-    setVolunteers((prev) => [newMember, ...prev]);
-    return newMember;
-  };
+    const optimistic: VolunteerMember = { ...data, id: `vol-${Date.now()}` };
+    setVolunteers((prev) => [optimistic, ...prev]);
 
-  const markRequestCompleted = (
-    requestId: string,
-    notes?: string,
-    managedBy?: { id: string; name: string; hall: string },
-  ) => {
-    const target = bloodRequests.find((r) => r.id === requestId);
-    if (!target) return;
+    fetch("/api/volunteers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    })
+      .then(() => refreshState())
+      .catch(() => {});
 
-    const now = new Date().toISOString();
-    const volunteerId = managedBy?.id || currentVolunteer.id;
-    const volunteerName = managedBy?.name || currentVolunteer.name;
-    const volunteerHall = managedBy?.hall || currentVolunteer.hallUnit;
-
-    // Update donors who donated
-    const today = now.split("T")[0];
-    const donorIds = target.assignedBags
-      .map((b) => b.donorId)
-      .filter((id): id is string => id != null);
-
-    setDonors((prev) =>
-      prev.map((d) => {
-        if (donorIds.includes(d.id)) {
-          return {
-            ...d,
-            lastDonationDate: today,
-            totalDonations: d.totalDonations + 1,
-            isAvailable: true,
-          };
-        }
-        return d;
-      }),
-    );
-
-    // Update request
-    setBloodRequests((prev) =>
-      prev.map((req) => {
-        if (req.id !== requestId) return req;
-        return {
-          ...req,
-          status: "completed",
-          notes: notes ? `${req.notes || ""}\n${notes}` : req.notes,
-          completedAt: now,
-          managedAt: req.managedAt || now,
-          managedByVolunteerId: req.managedByVolunteerId || volunteerId,
-          managedByVolunteerName: req.managedByVolunteerName || volunteerName,
-          managedByVolunteerHall: req.managedByVolunteerHall || volunteerHall,
-          assignedBags: req.assignedBags.map((b) =>
-            b.donorId
-              ? {
-                  ...b,
-                  status: "donated" as const,
-                  managedByVolunteerId: b.managedByVolunteerId || volunteerId,
-                  managedByVolunteerName: b.managedByVolunteerName || volunteerName,
-                }
-              : b,
-          ),
-        };
-      }),
-    );
-  };
-
-  const markRequestCancelled = (
-    requestId: string,
-    reason: string,
-    managedBy?: { id: string; name: string; hall: string },
-  ) => {
-    const now = new Date().toISOString();
-    const volunteerId = managedBy?.id || currentVolunteer.id;
-    const volunteerName = managedBy?.name || currentVolunteer.name;
-    const volunteerHall = managedBy?.hall || currentVolunteer.hallUnit;
-
-    setBloodRequests((prev) =>
-      prev.map((req) => {
-        if (req.id !== requestId) return req;
-        return {
-          ...req,
-          status: "cancelled",
-          cancellationReason: reason,
-          cancelledAt: now,
-          managedAt: req.managedAt || now,
-          managedByVolunteerId: req.managedByVolunteerId || volunteerId,
-          managedByVolunteerName: req.managedByVolunteerName || volunteerName,
-          managedByVolunteerHall: req.managedByVolunteerHall || volunteerHall,
-        };
-      }),
-    );
+    return optimistic;
   };
 
   const addDonor = (
     donorData: Omit<Donor, "id" | "callHistory" | "totalDonations" | "currentLock">,
   ) => {
-    const newDonor: Donor = {
+    const optimistic: Donor = {
       ...donorData,
-      id: `don-${Date.now()}`,
+      id: `don-temp-${Date.now()}`,
       totalDonations: 0,
       currentLock: null,
       callHistory: [],
     };
+    setDonors((prev) => [optimistic, ...prev]);
 
-    setDonors((prev) => [newDonor, ...prev]);
-    return newDonor;
+    fetch("/api/donors", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(donorData),
+    })
+      .then(() => refreshState())
+      .catch(() => {});
+
+    return optimistic;
   };
 
   const resetToSampleData = () => {
-    setVolunteers(SAMPLE_VOLUNTEERS);
-    setCurrentVolunteer(SAMPLE_VOLUNTEERS[0]);
-    setDonors(SAMPLE_DONORS);
-    setBloodRequests(SAMPLE_BLOOD_REQUESTS);
-    localStorage.removeItem(STORAGE_KEYS.VOLUNTEERS);
-    localStorage.removeItem(STORAGE_KEYS.CURRENT_VOLUNTEER);
-    localStorage.removeItem(STORAGE_KEYS.DONORS);
-    localStorage.removeItem(STORAGE_KEYS.REQUESTS);
+    refreshState();
   };
 
   return (
@@ -733,6 +566,7 @@ export function BadhonProvider({ children }: { children: React.ReactNode }) {
         switchVolunteer,
         donors,
         bloodRequests,
+        publicSummary,
         activeCallingModalDonor,
         setActiveCallingModalDonor,
         requestViewers,
@@ -743,14 +577,15 @@ export function BadhonProvider({ children }: { children: React.ReactNode }) {
         addBloodRequest,
         assignDonorToBag,
         unassignDonorFromBag,
-        markRequestCompleted,
-        markRequestCancelled,
         confirmBagDonation,
         confirmBagDonated: confirmBagDonation,
         updateVolunteerRole,
         addVolunteerMember,
         addDonor,
+        markRequestCompleted,
+        markRequestCancelled,
         resetToSampleData,
+        refreshState,
       }}
     >
       {children}

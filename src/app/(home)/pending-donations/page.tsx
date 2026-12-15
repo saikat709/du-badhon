@@ -1,6 +1,7 @@
 "use client";
 
 import { useBadhon } from "@/context/badhon-context";
+import { useDialog } from "@/components/ui/dialog-provider";
 import { ALL_BLOOD_GROUPS, ALL_HALL_UNITS, BloodGroup, HallUnit } from "@/types/badhon";
 import { getSafeTelUri } from "@/utils/security";
 import {
@@ -23,6 +24,7 @@ import Link from "next/link";
 import React, { useMemo, useState } from "react";
 
 export default function PendingDonationsPage() {
+  const { showConfirm } = useDialog();
   const {
     bloodRequests,
     donors,
@@ -109,16 +111,24 @@ export default function PendingDonationsPage() {
     });
   }, [pendingItems, selectedGroup, selectedHall, searchQuery]);
 
-  const handleConfirmDonation = (requestId: string, bagNumber: number, donorName: string) => {
-    if (confirm(`Confirm that ${donorName} has successfully completed their blood donation for Bag #${bagNumber}? This will increment their donation history.`)) {
+  const handleConfirmDonation = async (requestId: string, bagNumber: number, donorName: string) => {
+    const ok = await showConfirm(
+      `Confirm that ${donorName} has successfully completed their blood donation for Bag #${bagNumber}? This will increment their donation history.`,
+      "Verify Donation",
+    );
+    if (ok) {
       confirmBagDonation(requestId, bagNumber);
       setSuccessNotice(`Donation for Bag #${bagNumber} marked as verified & completed!`);
       setTimeout(() => setSuccessNotice(null), 4000);
     }
   };
 
-  const handleUnassign = (requestId: string, bagNumber: number, donorName: string) => {
-    if (confirm(`Unassign donor ${donorName} from Bag #${bagNumber}? The slot will become vacant for another donor.`)) {
+  const handleUnassign = async (requestId: string, bagNumber: number, donorName: string) => {
+    const ok = await showConfirm(
+      `Unassign donor ${donorName} from Bag #${bagNumber}? The slot will become vacant for another donor.`,
+      "Unassign Donor",
+    );
+    if (ok) {
       unassignDonorFromBag(requestId, bagNumber);
     }
   };
@@ -304,7 +314,7 @@ export default function PendingDonationsPage() {
                 : "bg-gray-2 dark:bg-dark-3 text-dark dark:text-white hover:bg-gray-3"
             }`}
           >
-            My Unit ({currentVolunteer.hallUnit.split(" ")[0]})
+            My Unit
           </button>
         </div>
       </div>

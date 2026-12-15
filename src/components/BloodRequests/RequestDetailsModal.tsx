@@ -1,6 +1,7 @@
 "use client";
 
 import { BloodRequest, getShortHallUnit } from "@/types/badhon";
+import { useDialog } from "@/components/ui/dialog-provider";
 import { getSafeTelUri } from "@/utils/security";
 import {
   AlertCircle,
@@ -35,6 +36,7 @@ export function RequestDetailsModal({
   onMarkCompleted,
   onCancelRequest,
 }: RequestDetailsModalProps) {
+  const { showAlert } = useDialog();
   const [completeNote, setCompleteNote] = useState("");
   const [cancelReason, setCancelReason] = useState("");
   const [showCancelPrompt, setShowCancelPrompt] = useState(false);
@@ -353,7 +355,10 @@ export function RequestDetailsModal({
                 <button
                   type="button"
                   onClick={() => {
-                    if (!cancelReason.trim()) return alert("Please specify cancellation reason");
+                    if (!cancelReason.trim()) {
+                      void showAlert("Please specify cancellation reason", "Reason Required");
+                      return;
+                    }
                     onCancelRequest(request.id, cancelReason.trim());
                     onClose();
                   }}

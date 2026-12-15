@@ -119,7 +119,7 @@ export default function HallUnitsPage() {
               onChange={(e) => setSelectedHall(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-stroke dark:border-stroke-dark bg-slate-50 dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-hidden focus:border-rose-500"
             >
-              <option value="all">All 16 DU Halls ({volunteers.length} Executives)</option>
+              <option value="all">All Units ({volunteers.length} Executives)</option>
               {halls.map((h) => (
                 <option key={h} value={h}>
                   {h}

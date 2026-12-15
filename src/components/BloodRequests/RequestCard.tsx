@@ -271,7 +271,7 @@ export function RequestCard({
                 </span>
                 <span className="font-semibold truncate max-w-[170px]" title={request.visibleUnits.join(", ")}>
                   {request.visibleUnits.length === 16
-                    ? "All 16 Units"
+                    ? "All Units"
                     : request.visibleUnits.length === 1
                       ? `${getShortHallUnit(request.visibleUnits[0])} only`
                       : request.visibleUnits.map(getShortHallUnit).join(", ")}

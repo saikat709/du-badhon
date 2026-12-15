@@ -2,6 +2,8 @@
 
 import {
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   PhoneCall,
   Plus,
 } from "lucide-react";
@@ -10,11 +12,10 @@ import Link from "next/link";
 import { useSidebarContext } from "../sidebar/sidebar-context";
 import { ThemeToggleSwitch } from "./theme-toggle";
 import { UserInfo } from "./user-info";
-import { SmartAppButton } from "@/components/PWA/PWAInstaller";
 import { useBadhon, isLockActive } from "@/context/badhon-context";
 
 export function Header() {
-  const { toggleSidebar, isMobile } = useSidebarContext();
+  const { toggleSidebar, isMobile, isOpen } = useSidebarContext();
   const { currentVolunteer, donors, setActiveCallingModalDonor } = useBadhon();
 
   const myCallingDonor = donors.find(
@@ -24,13 +25,21 @@ export function Header() {
   );
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between border-b border-stroke bg-white/90 backdrop-blur-md px-3 py-2 sm:px-4 sm:py-2.5 shadow-xs dark:border-stroke-dark dark:bg-gray-dark/90 md:px-6 2xl:px-10">
+    <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white/95 backdrop-blur-md px-3 py-2 sm:px-4 sm:py-2.5 shadow-sm dark:border-stroke-dark dark:bg-gray-dark/90 md:px-6 2xl:px-10">
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
+          type="button"
           onClick={toggleSidebar}
-          className="rounded-xl border border-stroke p-2 text-dark dark:border-stroke-dark dark:bg-[#020D1A] dark:text-white hover:bg-gray-2 dark:hover:bg-dark-3 lg:hidden transition shrink-0"
+          title={isOpen ? "Hide sidebar" : "Expand sidebar"}
+          className="rounded-xl border border-stroke p-2 text-dark dark:border-stroke-dark dark:bg-[#020D1A] dark:text-white hover:bg-gray-2 dark:hover:bg-dark-3 transition shrink-0 cursor-pointer"
         >
-          <Menu className="size-5" />
+          {isMobile ? (
+            <Menu className="size-5" />
+          ) : isOpen ? (
+            <PanelLeftClose className="size-5" />
+          ) : (
+            <PanelLeftOpen className="size-5" />
+          )}
           <span className="sr-only">Toggle Sidebar</span>
         </button>
 
@@ -75,8 +84,6 @@ export function Header() {
             <span className="sm:hidden">On Call</span>
           </button>
         )}
-
-        <SmartAppButton />
 
         <Link
           href="/blood-requests?new=true"

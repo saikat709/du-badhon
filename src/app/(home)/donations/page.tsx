@@ -2,6 +2,7 @@
 
 import Breadcrumb from "@/components/Breadcrumbs/Breadcrumb";
 import { useBadhon } from "@/context/badhon-context";
+import { useDialog } from "@/components/ui/dialog-provider";
 import { ALL_BLOOD_GROUPS, ALL_HALL_UNITS, BloodGroup, HallUnit } from "@/types/badhon";
 import {
   Building2,
@@ -88,6 +89,7 @@ async function requestServerPdfDownload(endpointPayload: {
 
 function DonationsContent() {
   const { bloodRequests, volunteers, currentVolunteer } = useBadhon();
+  const { showAlert } = useDialog();
 
   // Active top tab: "members" (Monthly Member Performance) vs "club" (Club Donations Ledger & Daily Trends)
   const [activeTab, setActiveTab] = useState<"members" | "club">("members");
@@ -228,7 +230,7 @@ function DonationsContent() {
       );
     } catch (err) {
       console.error("PDF download failed:", err);
-      alert("Failed to download PDF report. Please try again.");
+      void showAlert("Failed to download PDF report. Please try again.", "Export Error");
     } finally {
       setIsExportingMembersPdf(false);
     }
@@ -454,7 +456,7 @@ function DonationsContent() {
       );
     } catch (err) {
       console.error("PDF download for month failed:", err);
-      alert("Failed to download PDF ledger for this month. Please try again.");
+      void showAlert("Failed to download PDF ledger for this month. Please try again.", "Export Error");
     } finally {
       setDownloadingMonthKey(null);
     }
@@ -513,7 +515,7 @@ function DonationsContent() {
       );
     } catch (err) {
       console.error("PDF download failed:", err);
-      alert("Failed to download PDF ledger. Please try again.");
+      void showAlert("Failed to download PDF ledger. Please try again.", "Export Error");
     } finally {
       setIsExportingClubPdf(false);
     }
@@ -605,7 +607,7 @@ function DonationsContent() {
                   onChange={(e) => setMemberHallFilter(e.target.value)}
                   className="rounded-xl border border-stroke dark:border-dark-4 bg-gray-1 dark:bg-dark-3 px-3 py-2 font-bold text-xs text-dark dark:text-white outline-none focus:border-rose-600 max-w-[220px]"
                 >
-                  <option value="all">All 16 DU Halls (Central)</option>
+                  <option value="all">All Units</option>
                   {HALL_UNITS.map((h) => (
                     <option key={h} value={h}>
                       {h}
@@ -838,7 +840,7 @@ function DonationsContent() {
                   onChange={(e) => setClubHallFilter(e.target.value)}
                   className="w-full rounded-xl border border-stroke dark:border-dark-4 bg-gray-1 dark:bg-dark-3 px-3 py-2 text-xs font-bold text-dark dark:text-white outline-none focus:border-rose-600"
                 >
-                  <option value="all">All 16 DU Halls (Central)</option>
+                  <option value="all">All Units</option>
                   {HALL_UNITS.map((h) => (
                     <option key={h} value={h}>
                       {h}

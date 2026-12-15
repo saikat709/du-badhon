@@ -13,17 +13,28 @@ import {
   ClipboardList,
   Droplet,
   GraduationCap,
+  LogOut,
   MapPin,
   Phone,
-  RotateCcw,
   User,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export function UserInfo() {
+  const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
-  const { currentVolunteer, resetToSampleData } = useBadhon();
+  const { currentVolunteer } = useBadhon();
+
+  const handleSignOut = async () => {
+    setIsOpen(false);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      router.push("/auth/sign-in");
+    }
+  };
 
   const initials = currentVolunteer.name
     .split(" ")
@@ -33,29 +44,29 @@ export function UserInfo() {
 
   return (
     <Dropdown isOpen={isOpen} setIsOpen={setIsOpen}>
-      <DropdownTrigger className="rounded-full align-middle outline-none ring-rose-500 ring-offset-2 focus-visible:ring-1 dark:ring-offset-gray-dark">
+      <DropdownTrigger className="rounded-full border border-stroke bg-gray-1/80 p-1 lg:pr-3 hover:bg-gray-2 dark:border-dark-3 dark:bg-[#020D1A] dark:hover:bg-dark-3 align-middle outline-none ring-rose-500 ring-offset-2 focus-visible:ring-1 dark:ring-offset-gray-dark transition cursor-pointer">
         <span className="sr-only">My Account</span>
 
-        <figure className="flex items-center gap-2.5">
+        <figure className="flex items-center gap-2">
           <div
-            className="flex size-9.5 items-center justify-center rounded-full text-xs font-black text-white shadow-sm ring-2 ring-white dark:ring-dark-3"
+            className="flex size-8 sm:size-9 items-center justify-center rounded-full text-xs font-black text-white shadow-sm shrink-0"
             style={{ backgroundColor: currentVolunteer.avatarBg }}
           >
             {initials}
           </div>
 
-          <figcaption className="flex flex-col text-left max-[1024px]:sr-only">
+          <figcaption className="flex flex-col text-left max-[1024px]:sr-only leading-tight">
             <span className="text-xs font-bold text-dark dark:text-white flex items-center gap-1">
-              {currentVolunteer.name}
+              <span className="max-w-[120px] truncate">{currentVolunteer.name}</span>
               <ChevronDown
                 aria-hidden
                 className={cn(
-                  "size-3.5 transition-transform text-gray-5",
+                  "size-3.5 transition-transform text-gray-5 shrink-0",
                   isOpen && "rotate-180",
                 )}
               />
             </span>
-            <span className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+            <span className="text-[10px] text-rose-600 dark:text-rose-400 font-medium truncate max-w-[140px]">
               {currentVolunteer.role} • {currentVolunteer.hallUnit.split(" ")[0]} Hall
             </span>
           </figcaption>
@@ -168,23 +179,19 @@ export function UserInfo() {
           </Link>
         </div>
 
-        {/* Footer with discreet reset */}
-        <div className="p-2 border-t border-stroke dark:border-dark-3 bg-gray-1/60 dark:bg-dark-3/60 flex items-center justify-between text-[11px]">
+        {/* Footer with Sign Out */}
+        <div className="p-2.5 border-t border-stroke dark:border-dark-3 bg-gray-1/60 dark:bg-dark-3/60 flex items-center justify-between text-[11px]">
           <span className="text-dark-5 dark:text-dark-6">
             Signed in as <strong>{currentVolunteer.name.split(" ")[0]}</strong>
           </span>
 
           <button
-            onClick={() => {
-              if (confirm("Reset demo data to initial Badhon state?")) {
-                resetToSampleData();
-                setIsOpen(false);
-              }
-            }}
-            className="text-[10px] text-dark-5 hover:text-rose-600 dark:text-dark-6 dark:hover:text-rose-400 inline-flex items-center gap-1 transition"
+            type="button"
+            onClick={handleSignOut}
+            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 transition cursor-pointer"
           >
-            <RotateCcw className="size-3" />
-            <span>Reset Demo</span>
+            <LogOut className="size-3.5" />
+            <span>Sign Out</span>
           </button>
         </div>
       </DropdownContent>

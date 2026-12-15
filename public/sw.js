@@ -1,5 +1,5 @@
 // Badhon PWA Service Worker
-const CACHE_NAME = 'badhon-pwa-v1.0';
+const CACHE_NAME = 'badhon-pwa-v1.1';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -44,22 +44,22 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
 
-  // Skip cross-origin, non-GET requests, or large binary downloads
+  // Skip cross-origin, non-GET requests, Next.js build/dev chunks, or large binary downloads
   if (
     request.method !== 'GET' ||
     !request.url.startsWith(self.location.origin) ||
+    request.url.includes('/_next/') ||
     request.url.includes('/downloads/') ||
     request.url.endsWith('.apk')
   ) {
     return;
   }
 
-  // Next.js static assets and images: Stale-While-Revalidate / Cache-First
+  // Images and fonts: Stale-While-Revalidate / Cache-First
   if (
     request.destination === 'image' ||
     request.destination === 'font' ||
-    request.destination === 'style' ||
-    request.url.includes('/_next/static/')
+    request.destination === 'style'
   ) {
     event.respondWith(
       caches.match(request).then((cachedResponse) => {

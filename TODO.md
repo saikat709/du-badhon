@@ -16,3 +16,5 @@
 - [x] **14. Offline Detection Banner & Retry**: Floating `<OfflineBanner />` alerting users when offline with cached directory indicator and instant "Retry Connection" button.
 - [x] **15. Persistent Database Support**: Configured Prisma with Turso (`libSQL` / serverless SQLite) for persistent, non-ephemeral deployments on Vercel and local dev.
 - [x] **16. Mobile Bottom Navigation Bar (`<MobileBottomNav />`)**: Sticky bottom bar on screens `< lg` with 5 primary destinations (Dashboard, Requests, Search, Pending, Profile) and `pb-safe` padding.
+
+17. Check if we have any default browser alert for success confirm or any modal. Replace it with a custom modal.

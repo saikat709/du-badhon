@@ -1,6 +1,7 @@
 "use client";
 
 import { useBadhon } from "@/context/badhon-context";
+import { useDialog } from "@/components/ui/dialog-provider";
 import { CallOutcome, Donor } from "@/types/badhon";
 import { getSafeTelUri, sanitizeInputText } from "@/utils/security";
 import {
@@ -70,6 +71,7 @@ export function CallDonorModal({
 }: CallDonorModalProps) {
   const { currentVolunteer, bloodRequests, logCallOutcome, releaseCallingDonor } =
     useBadhon();
+  const { showAlert } = useDialog();
 
   const [outcome, setOutcome] = useState<CallOutcome>("agreed");
   const [comment, setComment] = useState("");
@@ -172,7 +174,8 @@ export function CallDonorModal({
     e.preventDefault();
     const cleanComment = sanitizeInputText(comment, 500);
     if (!cleanComment) {
-      return alert("Please enter a brief comment describing the call feedback.");
+      void showAlert("Please enter a brief comment describing the call feedback.", "Feedback Required");
+      return;
     }
 
     isSubmittedRef.current = true;

@@ -1,9 +1,11 @@
 "use client";
 
 import InputGroup from "@/components/FormElements/InputGroup";
+import { useDialog } from "@/components/ui/dialog-provider";
 import React, { useState } from "react";
 
 export function SignUpForm() {
+  const { showAlert } = useDialog();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -12,10 +14,10 @@ export function SignUpForm() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (password !== confirmPassword) {
-      alert("Passwords do not match!");
+      void showAlert("Passwords do not match!", "Registration Error");
       return;
     }
-    alert("Account registration submitted for Badhon volunteer verification.");
+    void showAlert("Account registration submitted for Badhon volunteer verification.", "Submitted");
   };
 
   return (
