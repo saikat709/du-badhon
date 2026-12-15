@@ -56,6 +56,14 @@ export async function proxy(req: NextRequest) {
       return NextResponse.rewrite(new URL("/admin-portal", req.url));
     }
 
+    if (
+      pathname === "/universities" ||
+      pathname === "/units" ||
+      pathname === "/users"
+    ) {
+      return NextResponse.rewrite(new URL(`/admin-portal${pathname}`, req.url));
+    }
+
     return NextResponse.next();
   }
 
